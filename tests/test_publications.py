@@ -229,6 +229,30 @@ class TestMiddleNames(unittest.TestCase):
             p.__exit__()
 
 
+class TestSpecialLetters(unittest.TestCase):
+    """Letters that are not an accented letter to Unicode (ı, ø, ł, ß, æ)
+    are spelled out, so a name written both ways is one person."""
+
+    def test_spelled_out(self):
+        from nexus.faculty_registration import name_key, same_person
+        for a, b in [("Necmi Bıyıklı", "Necmi Biyikli"), ("Søren Ørsted", "Soren Orsted"),
+                     ("Paweł Łukasz", "Pawel Lukasz"), ("Jens Groß", "Jens Gross"),
+                     ("Ægir Sæmundsson", "Aegir Saemundsson"), ("Đorđe Đukić", "Dorde Dukic"),
+                     ("Cristina Colón-Semenza", "Cristina Colon-Semenza")]:
+            self.assertTrue(same_person(a, b), (a, b))
+            self.assertEqual(name_key(a), name_key(b), (a, b))
+
+    def test_still_apart(self):
+        from nexus.faculty_registration import same_person
+        self.assertFalse(same_person("Necmi Bıyıklı", "Necmi Bayik"))
+        self.assertFalse(same_person("Søren Ørsted", "Soren Olsen"))
+
+    def test_notes_entry_found(self):
+        from nexus.faculty_notes import notes_for
+        notes = {"Necmi Biyikli": {"extra_research": "ALD"}}
+        self.assertEqual(notes_for(notes, "Necmi Bıyıklı"), {"extra_research": "ALD"})
+
+
 class TestMdNames(unittest.TestCase):
     """"Md" at the start is a name (Mohammad), not the medical degree: the
     registration says "Md Elias Uddin", his publications export "Md Uddin"."""

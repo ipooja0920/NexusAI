@@ -16,7 +16,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 cp .env.example .env
-# open .env and paste your OpenAI key
+# open .env and paste your OpenAI key, OpenAlex key and CONTACT_EMAIL
 ```
 
 `.env` is git-ignored and never leaves your machine.
@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 546 tests, no API key or network needed
+python run_tests.py          # 553 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —

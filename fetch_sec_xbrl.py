@@ -165,9 +165,11 @@ def parse_quarter(text: str) -> tuple:
 # SEC blocks requests without a User-Agent that identifies the caller, and
 # returns 403 rather than anything explanatory. This is their documented
 # requirement, not an attempt to look like a browser.
-CONTACT = "lakshmipoojaraj@gmail.com"
+from nexus.contact import MISSING, contact_email, user_agent
+
+CONTACT = contact_email()             # CONTACT_EMAIL in .env
 HEADERS = {
-    "User-Agent": f"BridgeAI-UConn ({CONTACT})",
+    "User-Agent": user_agent("BridgeAI-UConn", CONTACT),
     "Accept": "application/json",
     "Accept-Encoding": "gzip, deflate",
 }
@@ -374,6 +376,9 @@ def main() -> int:
     ap.add_argument("--refresh", action="store_true",
                     help="Ignore cached JSON and refetch from SEC.")
     args = ap.parse_args()
+    if not CONTACT:
+        print(MISSING)
+        return 1
 
     tags = args.tag or DEFAULT_TAGS
     quarters = sorted(args.quarters) if args.quarters else default_quarters()

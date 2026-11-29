@@ -56,8 +56,11 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent
 SRC = PROJECT_ROOT / "data" / "sources" / "openalex"
 OUT = SRC / "ties"
+from nexus.contact import contact_email, user_agent
+
 API = "https://api.openalex.org"
-CONTACT = "lakshmipoojaraj@gmail.com"
+CONTACT = contact_email()   # CONTACT_EMAIL in .env (optional here)
+USER_AGENT = user_agent("BridgeAI-UConn", CONTACT)
 SINCE = 2005
 RECENT_FROM = 2024          # papers from this year on count as a CURRENT tie
 PAUSE = 0.12
@@ -73,14 +76,14 @@ def short_id(url) -> str:
 
 
 def get(path: str, params: dict, key: str | None, retries: int = 4) -> dict:
-    params = {**params, "mailto": CONTACT}
+    params = {**params, "mailto": CONTACT} if CONTACT else dict(params)
     if key:
         params["api_key"] = key
     url = f"{API}/{path}?" + urllib.parse.urlencode(params)
     for attempt in range(1, retries + 1):
         try:
             req = urllib.request.Request(url, headers={
-                "User-Agent": f"BridgeAI-UConn ({CONTACT})", "Accept": "application/json"})
+                "User-Agent": USER_AGENT, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:

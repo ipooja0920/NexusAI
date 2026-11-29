@@ -67,9 +67,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 SOURCE_DIR = PROJECT_ROOT / "data" / "sources" / "openalex"
 OUT_XLSX = SOURCE_DIR / "openalex_us.xlsx"
 
+from nexus.contact import contact_email, user_agent
+
 API = "https://api.openalex.org"
 PER_PAGE = 100                  # documented maximum
-CONTACT = "lakshmipoojaraj@gmail.com"
+CONTACT = contact_email()       # CONTACT_EMAIL in .env (optional here)
+USER_AGENT = user_agent("BridgeAI-UConn", CONTACT)
 PAUSE = 0.15                    # well inside the documented 100 req/sec
 
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
@@ -85,7 +88,7 @@ def _get_json(url: str, retries: int = 4) -> dict:
     for attempt in range(1, retries + 1):
         try:
             req = urllib.request.Request(
-                url, headers={"User-Agent": f"BridgeAI-UConn ({CONTACT})",
+                url, headers={"User-Agent": USER_AGENT,
                               "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode("utf-8"))
@@ -105,7 +108,9 @@ def fetch_all(entity: str, filters: str, api_key: Optional[str]) -> list:
     records, cursor, page_no = [], "*", 0
     while cursor:
         params = {"filter": filters, "per-page": str(PER_PAGE),
-                  "cursor": cursor, "mailto": CONTACT}
+                  "cursor": cursor}
+        if CONTACT:
+            params["mailto"] = CONTACT
         if api_key:
             params["api_key"] = api_key
         data = _get_json(f"{API}/{entity}?" + urllib.parse.urlencode(params))

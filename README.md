@@ -82,9 +82,12 @@ pip install -r requirements.txt
 cp .env.example .env                 # then paste your keys into .env
 ```
 
-`.env` holds `OPENAI_API_KEY` (required for matching and enrichment) and
+`.env` holds `OPENAI_API_KEY` (required for matching and enrichment),
 `OPENALEX_API_KEY` (free, from <https://openalex.org/settings/api>; needed by
-`fetch_openalex_ties.py`). It is git-ignored and never leaves your machine.
+`fetch_openalex_ties.py`) and `CONTACT_EMAIL` (the contact address SEC
+requires on downloads - `fetch_sec_xbrl.py` stops without it; also sent to
+OpenAlex and ClinicalTrials.gov when set). It is git-ignored and never leaves
+your machine.
 
 Requires Python 3.10+. Any Python environment with `requirements.txt`
 installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
@@ -93,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 546 tests
+python run_tests.py                  # 553 tests
 ```
 
 ---
@@ -117,7 +120,8 @@ reports "not found" and lists only the Faculty Database names.
 **Publications files** must sit in `data/input/publications/` — a CSV left
 directly in `data/input/` is not read. The file name does not matter; the
 `Name` column does. Names are matched ignoring accents, case and
-punctuation, and then by first + last name, so "Mary Amalaradjou" matches
+punctuation (letters such as ı, ø, ł and ß spelled out: "Bıyıklı" =
+"Biyikli"), and then by first + last name, so "Mary Amalaradjou" matches
 "Mary Anne Roshni Amalaradjou" and "Md Uddin" matches "Md Elias Uddin".
 Check the titles: these exports can contain another researcher's papers
 under the same name (use `ignore_publications` in the faculty notes).
@@ -448,8 +452,9 @@ It downloads from two places:
 | One concept, one period, every filer | `https://data.sec.gov/api/xbrl/frames/us-gaap/<Tag>/USD/CY2024.json` |
 | Ticker → CIK map | <https://www.sec.gov/files/company_tickers.json> |
 
-SEC requires a `User-Agent` header and returns a bare `403` without one; the
-script sets it. XBRL only reaches publicly listed companies — a private
+SEC requires a `User-Agent` header naming a contact and returns a bare `403`
+without one; the script builds it from `CONTACT_EMAIL` in `.env` and stops
+with a message if that is not set. XBRL only reaches publicly listed companies — a private
 company files none — so it improves what you know about companies you
 already have rather than reaching new ones.
 
@@ -507,7 +512,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 546 tests, stubbed AI, no network
+python run_tests.py          # 553 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 
@@ -533,6 +538,7 @@ running, and you did not create it, the lock is left over and can be removed.
 | `Faculty '…' not found in the database. Names available: Ioulia Valla` | The registration CSV is missing or misnamed — see *Input files*. |
 | `'…' matches more than one faculty … use --row N` | Two people share a first + last name; use `--row`. |
 | `Publications used: none found` in Run Info | No CSV in `data/input/publications/` has a matching `Name`. |
+| `CONTACT_EMAIL is not set` (fetch_sec_xbrl.py) | Add `CONTACT_EMAIL=you@example.com` (your real address) to `.env`. |
 | `BadZipFile: File is not a zip file` | The export is an `.xls` renamed to `.xlsx` — re-save it as a real `.xlsx`. |
 | `check_export.py` reports a missing or empty column | Add that data item to the Capital IQ screen and export again. |
 | Results show the wrong number of companies | `companies_enriched.xlsx` is another list — re-run `./run_enrich.sh` for the right export. |

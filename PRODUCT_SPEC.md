@@ -75,7 +75,8 @@ its AI answers are cached too, so a re-run or an interrupted run is cheap.
 | Faculty notes (`data/input/faculty_notes.yaml`, optional) | Per-faculty adjustments: extra research text, named leads, a wider "nearby" distance, publications to ignore (§3.8). |
 
 **Name matching.** A faculty member is found by full name ignoring accents,
-case and punctuation, then by first + last name (titles such as Dr, Prof and
+case and punctuation (letters such as ı, ø, ł and ß spelled out, so
+"Bıyıklı" = "Biyikli"), then by first + last name (titles such as Dr, Prof and
 a trailing MD ignored; a leading "Md" is part of the name). The same rule
 links a faculty member to their publications. Two people sharing a first and
 last name must be run with `--row`: a first + last match that fits two
@@ -364,7 +365,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure
-├── run_tests.py                546 tests, stubbed AI, no network
+├── run_tests.py                553 tests, stubbed AI, no network
 ├── nexus/                      the shared library
 │   ├── settings.py, cache.py, excel_io.py
 │   ├── capitaliq_layout.py     columns found by header name
@@ -372,6 +373,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 │   ├── matching.py, groups.py, organisation.py
 │   ├── company_profile.py      AI company profiles
 │   ├── faculty_registration.py, publications.py, faculty_notes.py
+│   ├── contact.py              download contact address, from .env
 ├── tests/
 ├── docs/DATA_DICTIONARY.md
 └── data/                       git-ignored (licensed and internal data)

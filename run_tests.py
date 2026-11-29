@@ -45,6 +45,7 @@ SUITES = [
     ("Batch QA fixes (voice, parents, website, vet)", "tests.test_batch_fixes"),
     ("Faculty notes (leads, distance, extra text)", "tests.test_faculty_notes"),
     ("Shortlist: companies vs clinics", "tests.test_shortlist"),
+    ("Download contact (CONTACT_EMAIL)", "tests.test_contact"),
     ("End-to-end pipeline", "tests.test_pipeline"),
 ]
 

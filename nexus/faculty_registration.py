@@ -38,12 +38,28 @@ FIELDS = {
 EXACT = {"name", "department"}      # short headers: must match exactly
 
 
+# Letters that are not "a letter + an accent" to Unicode, so removing accents
+# leaves them alone and the name test then dropped them: "Bıyıklı" became
+# "bykl" and never matched "Biyikli". Spelled the usual English way instead.
+_SPECIAL_LETTERS = str.maketrans({
+    "ı": "i", "ø": "o", "Ø": "o", "ł": "l", "Ł": "l", "ß": "ss",
+    "æ": "ae", "Æ": "ae", "œ": "oe", "Œ": "oe", "đ": "d", "Đ": "d",
+    "ð": "d", "Ð": "d", "þ": "th", "Þ": "th", "ħ": "h", "Ħ": "h",
+})
+
+
+def _plain(name) -> str:
+    """Lower case, accents removed, special letters spelled out."""
+    s = unicodedata.normalize("NFKD", "" if name is None else str(name))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return s.translate(_SPECIAL_LETTERS).lower()
+
+
 def name_key(name) -> str:
     """A person's name for matching: accents, case, spaces and punctuation
-    ignored - "Cristina Colón-Semenza" = "cristina colon semenza"."""
-    s = unicodedata.normalize("NFKD", "" if name is None else str(name))
-    s = "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
-    return re.sub(r"[^a-z0-9]", "", s)
+    ignored - "Cristina Colón-Semenza" = "cristina colon semenza"; special
+    letters spelled out - "Necmi Bıyıklı" = "necmi biyikli"."""
+    return re.sub(r"[^a-z0-9]", "", _plain(name))
 
 
 _TITLES = {"dr", "prof", "professor", "mr", "mrs", "ms", "phd", "md"}
@@ -53,9 +69,7 @@ def _name_words(name) -> list:
     """Name words without titles. "Md" at the START is a name (Mohammad -
     "Md Elias Uddin", "Md Uddin"), not the medical degree: only a trailing
     "MD" ("John Smith, MD") is dropped."""
-    s = unicodedata.normalize("NFKD", "" if name is None else str(name))
-    s = "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
-    words = re.findall(r"[a-z0-9]+", s)
+    words = re.findall(r"[a-z0-9]+", _plain(name))
     return [w for k, w in enumerate(words)
             if w not in _TITLES or (w == "md" and k == 0 and len(words) > 1)]
 

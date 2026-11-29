@@ -65,7 +65,9 @@ FIELDS = [
 PAGE_SIZE = 1000          # the API's maximum
 PAUSE = 1.5               # seconds between calls - ClinicalTrials.gov asks
                           # for roughly 50 requests a minute at most
-HEADERS = {"User-Agent": "BridgeAI-UConn research matching (lakshmipoojaraj@gmail.com)",
+from nexus.contact import contact_email, user_agent
+
+HEADERS = {"User-Agent": user_agent("BridgeAI-UConn research matching", contact_email()),
            "Accept": "application/json"}
 
 
