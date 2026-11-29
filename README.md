@@ -10,7 +10,7 @@ Excel workbook with ranked, explained partner lists:
 - **Mid** companies ($100m – $1bn) — top 50
 - **Large** companies ($1bn and above) — top 50
 - **Hospitals & Clinics** — top 50 (any size)
-- **Researcher's leads** — only when the faculty member named companies
+- **Researcher's leads** — only when companies the faculty member named are found
 - **All Companies** — every company, its scores and how far it got
 - **Run Info** — exactly what was used for the run
 
@@ -67,7 +67,8 @@ cd ~/Downloads/NexusAI
 7. The workbook is written to `data/output/<Name> Match <date_time>.xlsx`.
 
 Re-running the same faculty member, or another one on the same company list,
-needs only step 6 — and is fast, because AI answers are cached.
+needs only step 6 — and is fast, because the AI scores are cached (the
+justifications are written fresh each run, so wording changes show up).
 
 ---
 
@@ -103,7 +104,7 @@ python run_tests.py                  # 546 tests
 |---|---|---|
 | `data/input/companies_raw.xlsx` | Capital IQ screening export | Must be a real `.xlsx` (see below). Exact name. |
 | `data/input/BDIFR Faculty Registration From-documents.csv` | BD-IFR faculty registration form export | **Exact name** — "From", not "Form". Only research fields are read. |
-| `data/input/publications/*.csv` | Scholarly-contributions exports, one or more | Matched to the faculty member by the `Name` column; only Name, Title, Type and Year are read. |
+| `data/input/publications/*.csv` | Scholarly-contributions exports, one or more | Matched to the faculty member by the `Name` column; only Name, Title, Type and Year are used. |
 | `data/input/faculty_notes.yaml` | Optional per-faculty adjustments | See *Faculty notes* below. |
 | `data/input/Faculty Database.xlsx` | Older faculty list with a `Flag` column | Run with no `--faculty` / `--row` to match everyone with `Flag = N`; `--faculty` also looks here if the name is not on the registration form. |
 
@@ -299,7 +300,8 @@ results never go to GitHub.
 
 ```
 data/
-├── input/                      files YOU provide (never written by the programs)
+├── input/                      files YOU provide (never written by the programs,
+│                               except the Faculty Database Flag)
 │   ├── companies_raw.xlsx
 │   ├── BDIFR Faculty Registration From-documents.csv
 │   ├── publications/            scholarly-contributions CSVs
@@ -312,7 +314,7 @@ data/
 │   ├── alignment_scores.json, company_scores.json   AI answers
 │   └── *_clean.csv, openalex_*.csv                  cleaned source data
 ├── datasets/                   saved company lists (also the lead sources)
-├── review/                     match-quality sheets, to check by eye
+├── review/                     sheets to check by eye (export_formd_raw.py, older scripts)
 ├── output/                     one workbook per faculty run
 ├── companies_combined.xlsx     Capital IQ + source facts  (combine_companies.py)
 └── companies_enriched.xlsx     + scores and profiles      (enrich_companies.py)
@@ -457,9 +459,12 @@ No manual download — `fetch_openalex.py` pulls it from the API into
 `data/sources/openalex/`, and `fetch_openalex_ties.py` asks, for each company
 that could be one of yours, which universities it funded or co-wrote papers
 with (counts only — no titles or author names). `clean_openalex.py` turns
-that into `data/cache/openalex_companies.csv` and `openalex_ties.csv`. An API key is optional but raises the daily budget
-from $0.10 to $1; get one free at <https://openalex.org/settings/api> and add
-it to `.env` as `OPENALEX_API_KEY=...`.
+that into `data/cache/openalex_companies.csv` and `openalex_ties.csv`.
+`fetch_openalex_ties.py` **requires** an API key (about $1 of free calls a
+day; if the day's allowance runs out it stops cleanly and the next run carries
+on). `fetch_openalex.py` runs without one at $0.10 a day. Get a key free at
+<https://openalex.org/settings/api> and add it to `.env` as
+`OPENALEX_API_KEY=...`.
 
 ### Refreshing a source
 
@@ -479,7 +484,8 @@ python clean_clinicaltrials.py
 
 Order does not matter: a clean file that does not exist yet leaves its
 columns blank. (`enrich_funding.py`, `enrich_sbir.py` and `enrich_xbrl.py`
-are the older path and no longer feed the enriched file.)
+are the older path and no longer feed the enriched file — but keep them:
+`clean_formd.py` reads Form D through `enrich_funding.py`.)
 
 To check a Form D figure by eye:
 
