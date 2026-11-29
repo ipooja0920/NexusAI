@@ -241,9 +241,9 @@ if __name__ == "__main__":
 
 class TestVerdictFirstOrder(unittest.TestCase):
     """A weak research match never outranks a strong one because it is near
-    Storrs or large: tabs go Strong, then Moderate, then Weak, each by
+    Storrs or large: tabs go Best, then Better, then Good fit, each by
     overall score (Axsome, alignment 4, was #11 in Leighton Core's Mid tab
-    above Strong fits that are far away)."""
+    above Best fits that are far away)."""
 
     def _co(self, name, dist, size):
         return {"company": name, "distance_score": dist, "employee_score": size,

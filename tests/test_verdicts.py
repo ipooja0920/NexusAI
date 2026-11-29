@@ -1,5 +1,5 @@
-"""Every justification carries exactly one verdict - "Strong fit",
-"Moderate fit" or "Weak fit" ("Fit unclear" for an NA score) - at the
+"""Every justification carries exactly one verdict - "Best fit",
+"Better fit" or "Good fit" ("Fit unclear" for an NA score) - at the
 start, and it is the one the alignment score gives (7-9, 5-6, 1-4), whatever
 label the AI wrote itself."""
 import hashlib
@@ -12,7 +12,7 @@ import openpyxl
 from match_faculty import VERDICTS, plain_justification, verdict, with_verdict
 from tests.harness import FakeOpenAI, TempProject, _ChatResp, install_fake_openai
 
-PHRASE = re.compile(r"(?i)\b(strong fit|moderate fit|weak fit|fit unclear)\b")
+PHRASE = re.compile(r"(?i)\b(best fit|better fit|good fit|strong fit|moderate fit|weak fit|fit unclear)\b")
 
 
 def check(test, text, score):
@@ -26,22 +26,23 @@ class TestWithVerdict(unittest.TestCase):
 
     def test_bands(self):
         self.assertEqual([verdict(s) for s in ("9", "7", "6", "5", "4", "1", "NA", None)],
-                         ["Strong fit", "Strong fit", "Moderate fit", "Moderate fit",
-                          "Weak fit", "Weak fit", "Fit unclear", "Fit unclear"])
-        self.assertEqual(VERDICTS, ("Strong fit", "Moderate fit", "Weak fit", "Fit unclear"))
+                         ["Best fit", "Best fit", "Better fit", "Better fit",
+                          "Good fit", "Good fit", "Fit unclear", "Fit unclear"])
+        self.assertEqual(VERDICTS, ("Best fit", "Better fit", "Good fit", "Fit unclear"))
 
     def test_missing_label_is_added(self):
         check(self, with_verdict("The company makes sequencing kits.", "8"), "8")
 
     def test_right_label_kept_once(self):
-        t = with_verdict("Moderate fit: same condition, other approach.", "5")
-        self.assertEqual(t, "Moderate fit: same condition, other approach.")
+        t = with_verdict("Better fit: same condition, other approach.", "5")
+        self.assertEqual(t, "Better fit: same condition, other approach.")
 
     def test_wrong_label_replaced(self):
         for wrong in ("Strong fit: overlap.", "strong fit - overlap.", "**Strong fit** overlap.",
-                      "Strong Fit. overlap.", "Fit unclear: overlap."):
+                      "Strong Fit. overlap.", "Fit unclear: overlap.", "Best fit: overlap.",
+                      "Weak fit: overlap."):
             t = with_verdict(wrong, "4")
-            self.assertEqual(t, "Weak fit: overlap.", wrong)
+            self.assertEqual(t, "Good fit: overlap.", wrong)
             check(self, t, "4")
 
     def test_na_score(self):
@@ -61,7 +62,7 @@ class TestEveryTabRow(unittest.TestCase):
     def test_all_tabs(self):
         install_fake_openai()
         orig = FakeOpenAI._Chat.create
-        labels = ["Strong fit: ", "**Moderate fit** - ", "", "weak fit. ", "Fit unclear: "]
+        labels = ["Best fit: ", "**Better fit** - ", "", "good fit. ", "Fit unclear: ", "Strong fit: "]
 
         def create(self, model, messages):
             system = messages[0]["content"].lower()

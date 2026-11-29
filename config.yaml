@@ -134,7 +134,7 @@ funnel:
   #   overall        - by overall score: a weaker research fit with strong
   #                    relationship potential (near, partners with
   #                    universities, money) can rank above a stronger fit
-  #   verdict_first  - every Strong fit, then Moderate, then Weak, each by
+  #   verdict_first  - every Best fit, then Better, then Good, each by
   #                    overall score
   tab_order: overall
   # an NA partnership answer ("not known") counts as this, after the 1-9

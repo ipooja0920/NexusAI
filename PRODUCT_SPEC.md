@@ -128,14 +128,16 @@ stays in `data/companies_combined.xlsx`.
 | **Partnership (AI)** | The top 100 companies and the top 100 providers per tab by preliminary score get a 1–9 partnership-likelihood score. The prompt includes the company's university track record. Cached per company, so shared across faculty. NA counts as neutral (0.5). |
 | **Overall score** | 30% alignment + 25% distance + 15% partnership (+ academic adjustment) + 15% revenue + 10% funding + 5% employees (§4). |
 | **Corporate groups** | A parent and its subsidiaries are listed once: within a tab by the highest-ranked member; across the size tabs by the member with the higher alignment score (a tie goes to the larger tier). The others show "Same group as … (listed)". Groups come from the parent named in Capital IQ descriptions and from near-identical names; parent names are compared without legal forms (Ltd, AG, SE, plc …), but "Merck KGaA" stays apart from "Merck & Co.". |
-| **Tabs** | Top 50 per size tier, sorted by overall score (`tab_order: overall`; `verdict_first` lists Strong fits first). Hospitals and clinics of every size share one sheet. |
+| **Tabs** | Top 50 per size tier, sorted by overall score (`tab_order: overall`; `verdict_first` lists Best fits first). Hospitals and clinics of every size share one sheet. |
 | **Justifications (AI)** | Every listed company gets 2–3 sentences: the specific overlap, then the practical factors. They start with the verdict, are written *about* the researcher (never "my work"), and are checked automatically: a figure or university name not in our data, or first-person wording, sends the answer back once; if it still fails, a plain data-only justification is used. A company with no website on record gets a "check it still operates" note. |
 | **Output** | `data/output/<Name> Match <date_time>.xlsx` (§3.7). Faculty Database runs flip `Flag` N → Y. |
 
-**Verdicts.** Strong fit (alignment 7–9), Moderate fit (5–6), Weak fit (1–4),
-Fit unclear (NA). The verdict is research fit only; the ranking uses the
-overall score, so a nearby, well-funded Weak fit can rank above a distant
-Strong fit.
+**Verdicts.** Best fit (alignment 7–9), Better fit (5–6), Good fit (1–4),
+Fit unclear (NA) — renamed in November 2026 from Strong / Moderate / Weak fit.
+A Good fit's justification states how limited the overlap is, without the
+word "weak". The verdict is research fit only; the ranking uses the
+overall score, so a nearby, well-funded Good fit can rank above a distant
+Best fit.
 
 **Organisation type.** Each company is labelled Company, Contract
 manufacturer, Hospital / health system or Clinic / care provider from its
@@ -500,7 +502,7 @@ justifications.
 2. Tighten the alignment rubric so generic suppliers (compute, IT services,
    general lab tools) score at most 4 unless their description shows work in
    the researcher's field (re-scores all cached alignments).
-3. A "Strong fits outside the top 50" sheet for high-alignment companies that
+3. A "Best fits outside the top 50" sheet for high-alignment companies that
    missed a tab on distance or partnership.
 4. Re-ask an alignment until two numeric votes exist.
 5. Cap the "like lead" searches (fewer extra companies per lead).

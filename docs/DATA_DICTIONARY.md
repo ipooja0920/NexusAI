@@ -415,10 +415,10 @@ score can be set (`funnel.min_alignment`, off by default).
   ranks by Overall Score, so a weaker research fit with strong relationship
   potential - near Storrs, university track record, money - can rank above a
   stronger fit (the verdict in the justification says which it is);
-  `verdict_first` lists every Strong fit, then Moderate, then Weak, each by
+  `verdict_first` lists every Best fit, then Better, then Good, each by
   overall score. The top 50 are taken in the same order.
-- **Justifications start with the verdict**: "Strong fit" (alignment 7-9),
-  "Moderate fit" (5-6), "Weak fit" (1-4) or "Fit unclear" (NA).
+- **Justifications start with the verdict**: "Best fit" (alignment 7-9),
+  "Better fit" (5-6), "Good fit" (1-4) or "Fit unclear" (NA).
 - **Justifications speak about the researcher** ("the researcher", "you"), never
   as them ("my work"), even when the registration text is in the first person.
   An answer written as the researcher is sent back once; if it still is, the

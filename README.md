@@ -15,7 +15,7 @@ Excel workbook with ranked, explained partner lists:
 - **Run Info** — exactly what was used for the run
 
 Every listed company has a written justification that starts with a verdict
-(Strong / Moderate / Weak fit, or Fit unclear).
+(Best / Better / Good fit, or Fit unclear).
 
 How the matching and scoring work is described in
 **[PRODUCT_SPEC.md](PRODUCT_SPEC.md)**; every output column is explained in
@@ -272,12 +272,12 @@ matching — Run Info shows the number of companies used.
 
 ## Reading the output
 
-- **Verdict** (start of each justification) — research fit only: Strong
-  (alignment 7–9), Moderate (5–6), Weak (1–4), Fit unclear (no score).
+- **Verdict** (start of each justification) — research fit only: Best
+  (alignment 7–9), Better (5–6), Good (1–4), Fit unclear (no score).
 - **Overall Score** — research fit (30%) plus distance (25%), partnership
   likelihood (15%), revenue (15%), funding available (10%) and employees
-  (5%). Tabs are sorted by it, so a nearby, well-funded Weak fit can rank
-  above a distant Strong fit (`funnel.tab_order: verdict_first` lists Strong
+  (5%). Tabs are sorted by it, so a nearby, well-funded Good fit can rank
+  above a distant Best fit (`funnel.tab_order: verdict_first` lists Best
   first instead).
 - Mid and Large list only companies with alignment 4 or more; hospitals and
   clinics also need 4 or more.

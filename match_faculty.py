@@ -334,12 +334,12 @@ def verdict(score) -> str:
     v = to_num(score)
     if v is None:
         return "Fit unclear"
-    return "Strong fit" if v >= 7 else "Moderate fit" if v >= 5 else "Weak fit"
+    return "Best fit" if v >= 7 else "Better fit" if v >= 5 else "Good fit"
 
 
 def fit_band(score) -> int:
-    """0 Strong fit (7-9), 1 Moderate (5-6), 2 Weak (1-4), 3 unclear (NA) -
-    tabs list every Strong fit before any Moderate one, and so on."""
+    """0 Best fit (7-9), 1 Better (5-6), 2 Good (1-4), 3 unclear (NA) -
+    tabs list every Best fit before any Better one, and so on."""
     v = to_num(score)
     return 3 if v is None else 0 if v >= 7 else 1 if v >= 5 else 2
 
@@ -351,7 +351,7 @@ def tab_order(cfg) -> str:
     """funnel.tab_order: 'overall' (default) - rank by overall score, so a
     weaker research fit with strong relationship potential (near, partners
     with universities, money) can rank above a stronger fit; or
-    'verdict_first' - every Strong fit, then Moderate, then Weak, each by
+    'verdict_first' - every Best fit, then Better, then Good, each by
     overall score."""
     mode = str((cfg.funnel.get("tab_order") if cfg is not None else None) or "overall").strip()
     if mode not in TAB_ORDERS:
@@ -368,9 +368,12 @@ def listing_key(align, overall, mode="overall"):
     return lambda gi: (-overall[gi],)
 
 
-VERDICTS = ("Strong fit", "Moderate fit", "Weak fit", "Fit unclear")
+# renamed November 2026 from Strong / Moderate / Weak fit (old labels the
+# AI may still write are stripped too)
+VERDICTS = ("Best fit", "Better fit", "Good fit", "Fit unclear")
 _LEADING_VERDICT = re.compile(
-    r"^\s*\**\s*(strong fit|moderate fit|weak fit|fit unclear)\s*\**\s*[:\-\u2013\u2014.]?\s*", re.I)
+    r"^\s*\**\s*(best fit|better fit|good fit|strong fit|moderate fit|weak fit|fit unclear)"
+    r"\s*\**\s*[:\-\u2013\u2014.]?\s*", re.I)
 
 
 def with_verdict(text: str, score) -> str:
@@ -1118,7 +1121,7 @@ def match_one_faculty(fac: dict, companies, cfg: Settings, caches: Caches, clien
                           if entry else None),
         "tab_order": ("overall score (a weaker research fit can rank above a stronger one "
                       "when relationship potential is higher)" if tab_order(cfg) == "overall"
-                      else "verdict first (Strong, then Moderate, then Weak), then overall score"),
+                      else "verdict first (Best, then Better, then Good), then overall score"),
     }
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = unique_path(cfg.output_dir / f"{safe_filename(fac['name'])} Match {stamp}.xlsx")

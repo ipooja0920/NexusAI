@@ -246,8 +246,8 @@ class TestReviewFixes(unittest.TestCase):
     def test_verdict(self):
         from match_faculty import verdict
         self.assertEqual([verdict(x) for x in ("9", "7", "6", "5", "4", "1", "NA")],
-                         ["Strong fit", "Strong fit", "Moderate fit", "Moderate fit",
-                          "Weak fit", "Weak fit", "Fit unclear"])
+                         ["Best fit", "Best fit", "Better fit", "Better fit",
+                          "Good fit", "Good fit", "Fit unclear"])
 
     def test_mid_large_floor_in_a_run(self):
         """Every company listed in Mid / Large scored at least 4; Small has no floor."""
@@ -267,6 +267,6 @@ class TestReviewFixes(unittest.TestCase):
             for ws in wb.worksheets[:2]:
                 for r in range(2, ws.max_row + 1):
                     self.assertTrue(str(ws.cell(r, j).value).split(":")[0] in
-                                    ("Strong fit", "Moderate fit", "Weak fit", "Fit unclear"))
+                                    ("Best fit", "Better fit", "Good fit", "Fit unclear"))
         finally:
             p.__exit__()

@@ -44,13 +44,13 @@ PROFILE = "Research description: My research develops chip-scale photonics."
 class TestFirstPerson(unittest.TestCase):
 
     def test_found(self):
-        for text in ["Strong fit: My work on fluorescent probes aligns with Akoya.",
+        for text in ["Best fit: My work on fluorescent probes aligns with Akoya.",
                      "Overlap: my recombinant probiotic vaccine work",
                      "I develop integrated photonics", "our lab", "we build"]:
             self.assertTrue(first_person(text), text)
 
     def test_not_first_person(self):
-        for text in ["Strong fit: the researcher's photonics work aligns.",
+        for text in ["Best fit: the researcher's photonics work aligns.",
                      "Your work on lasers aligns with Kopin.",
                      "Phase I trials", "Type I diabetes", "Class I-II devices",
                      "oxLink I and II reagents", "I-V curves", "US-based company",
@@ -61,22 +61,22 @@ class TestFirstPerson(unittest.TestCase):
         self.assertIn("Never write as the researcher", JUSTIFICATION_SYSTEM_PROMPT)
 
     def test_rewritten_once(self):
-        client = Scripted(["Strong fit: my photonics work aligns; 63 miles away.",
-                           "Strong fit: your photonics work aligns; 63 miles away."])
+        client = Scripted(["Best fit: my photonics work aligns; 63 miles away.",
+                           "Best fit: your photonics work aligns; 63 miles away."])
         out = write_justification(client, "m", PROFILE, "Kopin", FACTS)
-        self.assertEqual(out, "Strong fit: your photonics work aligns; 63 miles away.")
+        self.assertEqual(out, "Best fit: your photonics work aligns; 63 miles away.")
         self.assertIn("written as the researcher (my)", client.prompts[1])
 
     def test_still_first_person_gives_plain(self):
-        client = Scripted(["Strong fit: my photonics work aligns.",
-                           "Strong fit: I think my work fits."])
+        client = Scripted(["Best fit: my photonics work aligns.",
+                           "Best fit: I think my work fits."])
         self.assertIsNone(write_justification(client, "m", PROFILE, "Kopin", FACTS))
 
     def test_both_problems_named(self):
-        client = Scripted(["Strong fit: my work; partners with Harvard University.",
-                           "Strong fit: the researcher's work; 63 miles away."])
+        client = Scripted(["Best fit: my work; partners with Harvard University.",
+                           "Best fit: the researcher's work; 63 miles away."])
         out = write_justification(client, "m", PROFILE, "Kopin", FACTS)
-        self.assertEqual(out, "Strong fit: the researcher's work; 63 miles away.")
+        self.assertEqual(out, "Best fit: the researcher's work; 63 miles away.")
         self.assertIn("Harvard University", client.prompts[1])
         self.assertIn("written as the researcher", client.prompts[1])
 
@@ -119,14 +119,14 @@ class TestNoWebsite(unittest.TestCase):
 
     def test_note_added_once(self):
         c = {"company": "CoreTek, Inc.", "website": "-"}
-        text = with_website_note("Strong fit: tunable lasers.", c)
+        text = with_website_note("Best fit: tunable lasers.", c)
         self.assertTrue(text.endswith(NO_WEBSITE_NOTE))
-        self.assertTrue(text.startswith("Strong fit:"))           # verdict still first
+        self.assertTrue(text.startswith("Best fit:"))           # verdict still first
         self.assertEqual(with_website_note(text, c), text)
 
     def test_no_note_with_website(self):
         c = {"company": "Kopin", "website": "www.kopin.com"}
-        self.assertEqual(with_website_note("Strong fit: x.", c), "Strong fit: x.")
+        self.assertEqual(with_website_note("Best fit: x.", c), "Best fit: x.")
 
     def test_plain_justification_gets_it_too(self):
         c = {"company": "Multiplex, Inc.", "website": None, "distance_miles": 142}
