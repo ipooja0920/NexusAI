@@ -279,6 +279,19 @@ in it is matched exactly as before (this is tested).
 | `leads` | Companies the researcher named. The companies *named* like each lead (or, if none, those naming it as their parent) are always AI-scored, shown on the **Researcher's leads** sheet, scored with distance 1.0, and judged with the researcher's note added to their profile. Companies the lead acquired are not treated as the lead. A lead not in the export is taken from the lists under `faculty_notes.lead_sources`. Each lead's description is also searched for similar companies ("like lead: …"). |
 | `ignore_publications` | Titles containing these words are left out. |
 
+### 3.8a Shared companies app (`app.py`)
+
+A local Streamlit screen (`streamlit run app.py`) reads several faculty
+match workbooks and lists the companies matched by two or more faculty
+members. A company is a match for a faculty member when it is listed on one
+of their top-50 tabs, Hospitals & Clinics or Researcher's leads. Per company
+it shows the faculty, each one's verdict (recomputed from the alignment
+score), where it is listed and the justification; filters set the minimum
+number of faculty, the verdicts and lists that count. The newest workbook per
+faculty member is used. Companies are joined by name (case, spacing and a
+trailing ticker ignored). It runs on `localhost`, writes nothing, and sends
+no usage statistics; logic in `nexus/overlap.py`.
+
 ### 3.9 Architecture comparison at a glance
 
 | | v1 (Watcher + ProgramTesting9) | v2 (BridgeAI) |
@@ -362,10 +375,11 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_companies.py         Stage 0 → companies_enriched.xlsx
 ├── run_enrich.sh               combine + enrich in the background (caffeinate)
 ├── match_faculty.py            Stage 1 → data/output/<Name> Match ….xlsx
+├── app.py                      shared-companies screen (streamlit run app.py)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure
-├── run_tests.py                553 tests, stubbed AI, no network
+├── run_tests.py                566 tests, stubbed AI, no network
 ├── nexus/                      the shared library
 │   ├── settings.py, cache.py, excel_io.py
 │   ├── capitaliq_layout.py     columns found by header name
@@ -374,6 +388,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 │   ├── company_profile.py      AI company profiles
 │   ├── faculty_registration.py, publications.py, faculty_notes.py
 │   ├── contact.py              download contact address, from .env
+│   ├── overlap.py              companies shared by several faculty (app.py)
 ├── tests/
 ├── docs/DATA_DICTIONARY.md
 └── data/                       git-ignored (licensed and internal data)
@@ -496,7 +511,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 AI company profiles; size tiers and provider sheet; three-vote alignment;
 publications; faculty notes (leads, extra text, distance, ignored titles);
 separate shortlist places for providers; grounded, verdict-first
-justifications.
+justifications; a shared-companies screen across faculty (`app.py`).
 
 **Options discussed, not built**
 

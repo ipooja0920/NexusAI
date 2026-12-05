@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 553 tests, no API key or network needed
+python run_tests.py          # 566 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -214,6 +214,17 @@ the Mac awake until the run ends (keep the lid open). Do not use Ctrl-Z - it
 pauses the run; `jobs` then `kill %1` clears it.
 
 ---
+
+## 4b. Companies shared by several faculty — the app
+
+```bash
+pip install -r requirements.txt   # once - adds Streamlit
+streamlit run app.py              # opens http://localhost:8501; Ctrl-C to stop
+```
+
+Upload match workbooks (or use the ones in `data/output`); it lists every
+company listed for two or more faculty, with each one's verdict. Runs only on
+this computer.
 
 ## 5. Checking a number
 

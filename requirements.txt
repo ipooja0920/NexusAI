@@ -6,3 +6,4 @@ openai>=1.30
 python-dotenv>=1.0
 PyYAML>=6.0
 certifi>=2024.2.2
+streamlit>=1.50,<2          # app.py - shared-companies screen

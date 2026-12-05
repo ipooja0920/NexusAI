@@ -1,0 +1,11 @@
+# BridgeAI app (streamlit run app.py): local only, no usage statistics
+[server]
+address = "localhost"
+headless = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# hide "Deploy" - this app is for this computer only (licensed data)
+toolbarMode = "minimal"

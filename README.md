@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 553 tests
+python run_tests.py                  # 566 tests
 ```
 
 ---
@@ -294,6 +294,41 @@ matching — Run Info shows the number of companies used.
   which search brought it in.
 
 Column-by-column definitions: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
+
+---
+
+## Shared companies app — `streamlit run app.py`
+
+A browser screen that lists the companies matched by **two or more** faculty
+members, from their match workbooks.
+
+```bash
+pip install -r requirements.txt     # once - adds Streamlit
+streamlit run app.py                # opens http://localhost:8501
+```
+
+- **Workbooks:** upload them, or choose *Use the ones in data/output*. One
+  workbook per faculty member is used — the newest run; older ones are set
+  aside and listed.
+- **What counts as a match:** a company listed for that faculty member on a
+  Small / Mid / Large top-50 tab, the Hospitals & Clinics tab or the
+  Researcher's leads sheet (All Companies is not used).
+- **Result:** Company · Faculty count · Faculty ("Na Li, Sharon Casavant") ·
+  each one's verdict · how many have it as a Best fit; most-shared first.
+  Pick a company to see, per faculty member, the verdict, where it is listed
+  (e.g. "Mid #3"), the overall score and the justification. **Download
+  Excel** (Shared companies, Details, Faculty) or **CSV**.
+- **Filters** (left): faculty, shared by at least N, which verdicts and which
+  lists count, company search.
+- The verdict comes from the research-fit score, so workbooks made before the
+  rename (Strong / Moderate / Weak) show Best / Better / Good too.
+- Companies are matched by name, ignoring case, spacing and a trailing ticker
+  such as "(NasdaqGS:JAZZ)". The same company written differently in two
+  company lists counts as two.
+- **Local only:** it runs at `localhost`, reads the files in memory and
+  writes nothing; `.streamlit/config.toml` turns off Streamlit's usage
+  statistics and hides its Deploy button (the workbooks hold licensed
+  Capital IQ data). Stop it with **Ctrl-C** in Terminal.
 
 ---
 
@@ -512,7 +547,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 553 tests, stubbed AI, no network
+python run_tests.py          # 566 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 
