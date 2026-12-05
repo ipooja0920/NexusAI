@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 593 tests
+python run_tests.py                  # 598 tests
 ```
 
 ---
@@ -307,6 +307,13 @@ pip install -r requirements.txt     # once - adds Streamlit
 streamlit run app.py                # opens http://localhost:8501
 ```
 
+- **QA before results:** every time, the app checks its result against the
+  workbooks, read a second time with separate code (`nexus/overlap_check.py`):
+  the companies, the faculty for each, every verdict, Best-fit count, sort
+  order, each detail row (where listed, verdict, scores, justification) and
+  the Excel download. The table appears only under **"QA passed: 18/18
+  checks"**; if any check fails it shows **"QA failed"** with what failed, and
+  no result.
 - **Workbooks:** upload them, or choose *Use the ones in data/output*. One
   workbook per faculty member is used — the newest run; older ones are set
   aside and listed.
@@ -547,7 +554,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 593 tests, stubbed AI, no network
+python run_tests.py          # 598 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 

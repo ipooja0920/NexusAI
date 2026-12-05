@@ -333,8 +333,7 @@ class TestCounting(unittest.TestCase):
 # 3. The page
 # ----------------------------------------------------------------------
 
-@unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit not installed")
-class TestPage(unittest.TestCase):
+class _Page(unittest.TestCase):
     """app.py driven like a user, pointed at a temporary data/output."""
 
     def setUp(self):
@@ -374,6 +373,11 @@ class TestPage(unittest.TestCase):
 
     def metrics(self, at):
         return [m.value for m in at.metric]
+
+
+@unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit not installed")
+class TestPage(_Page):
+    """The page: metrics, table, filters, detail, messages."""
 
     def test_table_and_metrics(self):
         self.books()
@@ -475,6 +479,151 @@ class TestPage(unittest.TestCase):
         self.assertEqual(len(at.dataframe), 1)
         self.assertEqual(len(at.dataframe[0].value), 3)
 
+
+# ----------------------------------------------------------------------
+# 4. The QA gate (nexus/overlap_check.py): passes on a right result, fails
+#    on every kind of wrong one
+# ----------------------------------------------------------------------
+
+from nexus.overlap_check import verify  # noqa: E402
+
+
+def _run(d, spec, faculty=None, min_f=2, vs=None, ls=None, dated=None):
+    """Write the workbooks, compute the result as the app does, return
+    (sources, books, summary, detail, kwargs for verify)."""
+    paths = [write_book(Path(d) / f"{i} Match.xlsx", fac, tabs,
+                        run_date=(dated or {}).get(fac, "2026-11-20 13:07:06"))
+             for i, (fac, tabs) in enumerate(spec.items())]
+    sources = [(p.name, str(p)) for p in paths]
+    books, _ = latest_per_faculty([read_match_workbook(p) for p in paths])
+    faculty = faculty or [b.faculty for b in books]
+    vs, ls = vs or list(VERDICTS), ls or list(LISTS)
+    chosen = [b for b in books if b.faculty in faculty]
+    summary, detail = shared_companies(chosen, min_faculty=min_f, verdicts=vs, lists=ls)
+    buf = BytesIO()
+    to_excel(summary, detail, [b.label for b in chosen], buf)
+    kw = dict(faculty=faculty, min_faculty=min_f, verdicts=vs, lists=ls, excel=buf.getvalue())
+    return sources, books, summary, detail, kw
+
+
+SPEC = {
+    "Na Li": {"Mid": [("Shared A (NYSE:A)", 8, 0.8, "Strong fit: a."), ("Li Only", 9, 0.9, "")],
+              "Researcher's leads": [("Shared C", 4, None, "Weak fit: c.")]},
+    "Sharon Casavant": {"Large": [("Shared A", 3, 0.5, "Weak fit: a."), ("Shared B", 6, 0.6, "b")],
+                        "Small": [("Shared C", 7, 0.7, "c")]},
+    "Necmi Biyikli": {"Hospitals & Clinics": [("Shared A", 5, 0.4, "a"), ("Shared B", 9, 0.9, "b")]},
+}
+
+
+class TestQAGate(unittest.TestCase):
+
+    def failed(self, checks):
+        return [c.name for c in checks if not c.ok]
+
+    def test_passes_on_random_right_results(self):
+        rng = random.Random(7)
+        for case in range(60):
+            spec = random_spec(rng, rng.randint(2, 6))
+            names = list(spec)
+            faculty = rng.sample(names, rng.randint(2, len(names)))
+            with tempfile.TemporaryDirectory() as d:
+                src, books, s, det, kw = _run(
+                    d, spec, faculty=faculty, min_f=rng.choice([1, 2, 3]),
+                    vs=rng.choice([None, ["Best fit"], ["Best fit", "Better fit", "Fit unclear"]]),
+                    ls=rng.choice([None, ["Small", "Mid"], ["Researcher's leads", "Large"]]))
+                checks = verify(src, books, s, det, **kw)
+            self.assertEqual(self.failed(checks), [], f"case {case}")
+            self.assertGreaterEqual(len(checks), 18)
+
+    def test_every_wrong_result_is_caught(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, books, s, det, kw = _run(d, SPEC)
+            self.assertEqual(self.failed(verify(src, books, s, det, **kw)), [])
+
+            def caught(expect, summary=None, detail=None, books_=None, excel=None):
+                k = dict(kw)
+                if excel is not None:
+                    k["excel"] = excel
+                got = self.failed(verify(src, books_ or books,
+                                         s if summary is None else summary,
+                                         det if detail is None else detail, **k))
+                self.assertIn(expect, got, got)
+
+            caught("Same shared companies (3)", summary=s.iloc[1:])
+            t = s.copy(); t.loc[0, "Faculty"] = "Na Li, Necmi Biyikli"
+            caught("Same faculty listed for every company", summary=t)
+            t = s.copy(); t.loc[0, "Faculty count"] = 2
+            caught("Faculty count column", summary=t)
+            t = s.copy(); t.loc[0, "Verdicts"] = t.loc[0, "Verdicts"].replace("Good fit", "Best fit")
+            caught("Verdict for every faculty (from the research-fit score)", summary=t)
+            t = s.copy(); t.loc[1, "Best fits"] = 0
+            caught("Best fits column", summary=t)
+            caught("Most shared first, then most Best fits", summary=s.iloc[::-1].reset_index(drop=True))
+            caught("One detail row per company per faculty (7)", detail=det.iloc[1:])
+            t = det.copy(); t.loc[0, "Listed on"] = "Small #9"
+            caught("Detail: where it is listed", detail=t)
+            t = det.copy(); t.loc[0, "Verdict"] = "Good fit"
+            caught("Detail: verdict", detail=t)
+            t = det.copy(); t.loc[0, "Alignment (1-9)"] = 2.0
+            caught("Detail: research-fit score", detail=t)
+            t = det.copy(); t.loc[0, "Overall score"] = 0.123
+            caught("Detail: overall score", detail=t)
+            t = det.copy(); t.loc[0, "Justification"] = "Best fit: something else."
+            caught("Detail: justification", detail=t)
+            t = det.copy(); t.loc[0, "Company"] = "Shared A"          # not the table's name
+            caught("Company detail found under the name in the table", detail=t)
+            caught("Excel download matches the table", excel=b"not a workbook")
+            buf = BytesIO(); to_excel(s.iloc[:1], det, ["x"], buf)
+            caught("Excel download matches the table", excel=buf.getvalue())
+            broken = [b for b in books]
+            b0 = broken[0]
+            from nexus.overlap import MatchWorkbook
+            broken[0] = MatchWorkbook(b0.faculty, b0.run_date, b0.source, b0.rows.iloc[1:])
+            caught("Every listed company read (8 faculty-company pairs)", books_=broken)
+
+    def test_older_run_used_is_caught(self):
+        spec = dict(SPEC)
+        with tempfile.TemporaryDirectory() as d:
+            src, books, s, det, kw = _run(d, spec)
+            old = write_book(Path(d) / "old Match.xlsx", "Na Li", {"Mid": [("Old", 8, 0.5, "")]},
+                             run_date="2026-10-01 09:00:00")
+            src2 = src + [(old.name, str(old))]
+            self.assertEqual(self.failed(verify(src2, books, s, det, **kw)), [])
+            stale = [read_match_workbook(old) if b.faculty == "Na Li" else b for b in books]
+            got = self.failed(verify(src2, stale, s, det, **kw))
+            self.assertIn("Newest workbook used for each of the 3 faculty", got)
+
+
+@unittest.skipUnless(importlib.util.find_spec("streamlit"), "streamlit not installed")
+class TestPageGate(_Page):
+    """The page shows the result only after the QA passes."""
+
+    def test_qa_passed_shown_with_table(self):
+        self.books()
+        at = self.page()
+        self.assertTrue(any(x.value.startswith("QA passed: ") for x in at.success))
+        self.assertEqual(len(at.error), 0)
+        self.assertEqual(len(at.dataframe), 1)
+
+    def test_wrong_result_is_not_shown(self):
+        self.books()
+        import nexus.overlap
+        from unittest import mock
+        right = nexus.overlap.shared_companies
+
+        def wrong(*a, **k):                      # drops a faculty member from the first row
+            s, d = right(*a, **k)
+            if len(s):
+                s = s.copy()
+                s.loc[0, "Faculty"] = ", ".join(s.loc[0, "Faculty"].split(", ")[1:])
+            return s, d
+
+        with mock.patch.object(nexus.overlap, "shared_companies", wrong):
+            at = self.page()
+        self.assertEqual(len(at.dataframe), 0)
+        self.assertEqual(len(at.success), 0)
+        self.assertTrue(at.error and at.error[0].value.startswith("QA failed: "))
+        self.assertIn("Same faculty listed for every company", " ".join(m.value for m in at.markdown))
 
 if __name__ == "__main__":
     unittest.main()

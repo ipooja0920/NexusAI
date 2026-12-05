@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 593 tests, no API key or network needed
+python run_tests.py          # 598 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -223,8 +223,9 @@ streamlit run app.py              # opens http://localhost:8501; Ctrl-C to stop
 ```
 
 Upload match workbooks (or use the ones in `data/output`); it lists every
-company listed for two or more faculty, with each one's verdict. Runs only on
-this computer.
+company listed for two or more faculty, with each one's verdict - shown only
+after "QA passed" (it checks its result against the workbooks every time).
+Runs only on this computer.
 
 ## 5. Checking a number
 

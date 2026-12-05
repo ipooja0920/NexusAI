@@ -18,6 +18,7 @@ import streamlit as st
 
 from nexus.overlap import (LISTS, VERDICTS, NotAMatchWorkbook, latest_per_faculty,
                            read_match_workbook, shared_companies, to_excel)
+from nexus.overlap_check import newest, read_raw, verify
 
 try:
     from streamlit.errors import StreamlitAPIException
@@ -48,24 +49,37 @@ def _read_path(path: str, mtime: float):          # mtime: re-read a changed fil
     return read_match_workbook(path)
 
 
+# the same workbooks read a second time, independently, for the QA checks
+@st.cache_data(show_spinner=False)
+def _raw_bytes(data: bytes, name: str):
+    return read_raw(name, data)
+
+
+@st.cache_data(show_spinner=False)
+def _raw_path(path: str, mtime: float):
+    return read_raw(Path(path).name, path)
+
+
 def load_uploads(files):
-    books, errors = [], []
+    books, raw, errors = [], [], []
     for f in files:
         try:
             books.append(_read_bytes(f.getvalue(), f.name))
+            raw.append(_raw_bytes(f.getvalue(), f.name))
         except NotAMatchWorkbook as e:
             errors.append(str(e))
-    return books, errors
+    return books, raw, errors
 
 
 def load_folder(paths):
-    books, errors = [], []
+    books, raw, errors = [], [], []
     for p in paths:
         try:
             books.append(_read_path(str(p), p.stat().st_mtime))
+            raw.append(_raw_path(str(p), p.stat().st_mtime))
         except NotAMatchWorkbook as e:
             errors.append(str(e))
-    return books, errors
+    return books, raw, errors
 
 
 st.title("BridgeAI — companies shared by several faculty")
@@ -76,24 +90,25 @@ st.caption("Finds companies listed for two or more faculty members in their matc
 # ---------------------------------------------------------------- input
 source = st.radio("Workbooks", ["Upload files", "Use the ones in data/output"],
                   horizontal=True, label_visibility="collapsed")
-books, errors = [], []
+books, raw, errors = [], [], []
 if source == "Upload files":
     files = st.file_uploader("Faculty match workbooks (.xlsx)", type=["xlsx"],
                              accept_multiple_files=True)
     if files:
-        books, errors = load_uploads(files)
+        books, raw, errors = load_uploads(files)
 else:
     found = sorted(OUTPUT_DIR.glob("* Match *.xlsx")) if OUTPUT_DIR.exists() else []
     found = [p for p in found if not p.name.startswith("~$")]      # Excel lock files
     if not found:
         st.info(f"No match workbooks in {OUTPUT_DIR}.")
     else:
-        books, errors = load_folder(found)
+        books, raw, errors = load_folder(found)
 
 for e in errors:
     st.warning(e)
 
 books, set_aside = latest_per_faculty(books)
+all_books = list(books)
 if set_aside:
     with st.expander(f"{len(set_aside)} older run(s) set aside - the newest run per faculty is used"):
         for n in set_aside:
@@ -123,6 +138,37 @@ if len(books) < 2:
 
 summary, detail = shared_companies(books, min_faculty=min_faculty,
                                    verdicts=verdicts, lists=lists)
+
+
+def excel_bytes(summary, detail) -> bytes:
+    buf = BytesIO()
+    to_excel(summary, detail, [b.label for b in books], buf)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- QA gate
+# The result is checked against the workbooks, read again independently
+# (nexus/overlap_check.py); it is shown only if every check passes.
+checks = verify([], all_books, summary, detail, faculty=chosen, min_faculty=min_faculty,
+                verdicts=verdicts, lists=lists, excel=excel_bytes(summary, detail),
+                raw_books=raw)
+failed = [c for c in checks if not c.ok]
+if failed:
+    st.error(f"QA failed: {len(failed)} of {len(checks)} checks against the workbooks did "
+             "not pass, so the result is not shown. Please send this to whoever maintains "
+             "BridgeAI.")
+    for c in failed:
+        st.write(f"- **{c.name}**: {c.info}")
+    with st.expander("All checks"):
+        for c in checks:
+            st.write(("✅ " if c.ok else "❌ ") + c.name)
+    st.stop()
+st.success(f"QA passed: {len(checks)}/{len(checks)} checks against the workbooks "
+           "(companies, faculty, verdicts, scores, justifications, download).")
+with st.expander("What was checked"):
+    for c in checks:
+        st.write("✅ " + c.name)
+
 if search.strip():
     s = search.strip().casefold()
     summary = summary[summary["Company"].str.casefold().str.contains(s, regex=False)]
@@ -152,10 +198,8 @@ except (TypeError, ValueError, StreamlitAPIException):
     st.dataframe(summary, hide_index=True, use_container_width=True,
                  column_config=table_columns)
 
-buf = BytesIO()
-to_excel(summary, detail, [b.label for b in books], buf)
 d1, d2 = st.columns([1, 5])
-d1.download_button("Download Excel", buf.getvalue(), "BridgeAI shared companies.xlsx",
+d1.download_button("Download Excel", excel_bytes(summary, detail), "BridgeAI shared companies.xlsx",
                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 d2.download_button("Download CSV", summary.to_csv(index=False).encode("utf-8"),
                    "BridgeAI shared companies.csv", "text/csv")
