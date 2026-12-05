@@ -8,6 +8,7 @@ Safe to run any time: every test builds its own throwaway project in a
 temp folder and uses a stubbed AI client. Nothing here reads or writes
 your data/ folder, and no API key or network connection is needed.
 """
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -66,7 +67,7 @@ def main() -> int:
 
     for label, module in SUITES:
         suite = loader.loadTestsFromName(module)
-        stream = sys.stdout if verbose else open("/dev/null", "w")
+        stream = sys.stdout if verbose else open(os.devnull, "w")   # "/dev/null" on Mac, "nul" on Windows
         runner = unittest.TextTestRunner(
             stream=stream, verbosity=2 if verbose else 0, buffer=not verbose)
         result = runner.run(suite)
