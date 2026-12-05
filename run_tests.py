@@ -47,6 +47,7 @@ SUITES = [
     ("Shortlist: companies vs clinics", "tests.test_shortlist"),
     ("Download contact (CONTACT_EMAIL)", "tests.test_contact"),
     ("Shared companies app (overlap)", "tests.test_overlap"),
+    ("Shared companies app QA (cross-check, page)", "tests.test_overlap_qa"),
     ("End-to-end pipeline", "tests.test_pipeline"),
 ]
 

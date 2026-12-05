@@ -269,6 +269,10 @@ def shared_companies(books: Iterable[MatchWorkbook], min_faculty: int = 2,
         key=lambda s: s.str.casefold() if s.name == "Company" else s)
     keep = list(summary["key"])
     detail = detail[detail["key"].isin(set(keep))].copy()
+    # one name per company everywhere: a faculty member's workbook may spell
+    # it with a ticker ("X (NYSE:X)") and another without - the detail rows
+    # must still be found by the name the table shows
+    detail["Company"] = detail["key"].map(dict(zip(summary["key"], summary["Company"])))
     detail["_o"] = detail["key"].map({k: i for i, k in enumerate(keep)})
     detail["_v"] = detail["Verdict"].map(order)
     detail = detail.sort_values(["_o", "_v", "Faculty"]).drop(columns=["_o", "_v", "key"])

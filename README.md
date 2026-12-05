@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 566 tests
+python run_tests.py                  # 593 tests
 ```
 
 ---
@@ -547,7 +547,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 566 tests, stubbed AI, no network
+python run_tests.py          # 593 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 

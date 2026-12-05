@@ -379,7 +379,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure
-├── run_tests.py                566 tests, stubbed AI, no network
+├── run_tests.py                593 tests, stubbed AI, no network
 ├── nexus/                      the shared library
 │   ├── settings.py, cache.py, excel_io.py
 │   ├── capitaliq_layout.py     columns found by header name
