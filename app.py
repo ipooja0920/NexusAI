@@ -19,6 +19,20 @@ import streamlit as st
 from nexus.overlap import (LISTS, VERDICTS, NotAMatchWorkbook, latest_per_faculty,
                            read_match_workbook, shared_companies, to_excel)
 
+try:
+    from streamlit.errors import StreamlitAPIException
+except ImportError:                                   # pragma: no cover
+    StreamlitAPIException = Exception
+
+
+def _box():
+    """A bordered box (Streamlit 1.29+), or a plain one on older versions."""
+    try:
+        return st.container(border=True)
+    except TypeError:
+        return st.container()
+
+
 OUTPUT_DIR = Path(__file__).resolve().parent / "data" / "output"
 
 st.set_page_config(page_title="BridgeAI - Shared companies", page_icon="🔗", layout="wide")
@@ -125,13 +139,18 @@ if summary.empty:
 
 # ---------------------------------------------------------------- results
 st.subheader("Shared companies")
-st.dataframe(summary, hide_index=True, width="stretch",
-             column_config={
+table_columns = {
                  "Faculty count": st.column_config.NumberColumn(),
                  "Best fits": st.column_config.NumberColumn(
                      width="small", help="How many of these faculty have it as a Best fit"),
                  "Faculty": st.column_config.TextColumn(width="large"),
-             })
+}
+try:                       # Streamlit 1.4x and later: width="stretch"
+    st.dataframe(summary, hide_index=True, width="stretch", column_config=table_columns)
+except (TypeError, ValueError, StreamlitAPIException):
+    # older Streamlit (e.g. the one in Anaconda) only takes a number here
+    st.dataframe(summary, hide_index=True, use_container_width=True,
+                 column_config=table_columns)
 
 buf = BytesIO()
 to_excel(summary, detail, [b.label for b in books], buf)
@@ -147,7 +166,7 @@ rows = detail[detail["Company"] == company]
 for _, r in rows.iterrows():
     fit = r["Alignment (1-9)"]
     overall = r["Overall score"]
-    with st.container(border=True):
+    with _box():
         st.markdown(f"**{r['Faculty']}** — {r['Verdict']}"
                     + (f" (research fit {int(fit)}/9)" if pd.notna(fit) else "")
                     + f" · listed on {r['Listed on']}"
