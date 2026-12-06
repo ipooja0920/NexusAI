@@ -9,7 +9,6 @@ from io import BytesIO
 from pathlib import Path
 
 import openpyxl
-import pandas as pd
 
 from nexus.overlap import (NotAMatchWorkbook, company_key, latest_per_faculty, list_of,
                            read_match_workbook, shared_companies, to_excel, verdict)

@@ -12,7 +12,6 @@ Run it on its own:  python check_export.py
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import List
 
 import pandas as pd

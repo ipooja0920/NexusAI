@@ -1,6 +1,5 @@
 """Alignment asked several times per company, middle score used: one ask of
 gpt-5-nano can swing by several points (8 one run, 4 the next)."""
-import json
 import unittest
 
 import openpyxl

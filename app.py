@@ -18,7 +18,7 @@ import streamlit as st
 
 from nexus.overlap import (LISTS, VERDICTS, NotAMatchWorkbook, latest_per_faculty,
                            read_match_workbook, shared_companies, to_excel)
-from nexus.overlap_check import newest, read_raw, verify
+from nexus.overlap_check import read_raw, verify
 
 try:
     from streamlit.errors import StreamlitAPIException

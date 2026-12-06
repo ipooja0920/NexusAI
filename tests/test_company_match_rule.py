@@ -13,10 +13,9 @@ The cases are the real ones that decided the rule.
 from __future__ import annotations
 
 import unittest
-from collections import defaultdict
 
 from combine_companies import all_name_keys, match_company, name_index
-from nexus.matching import (name_parts, normalise_company_name, same_name,
+from nexus.matching import (name_parts, same_name,
                             zip5, zip_from_address)
 
 

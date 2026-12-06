@@ -1242,7 +1242,7 @@ def main() -> int:
         n_cand = min(top_n, n_small) if top_n else n_small
         n_ml = sum(1 for t, h in zip(tier, has) if t != "Small" and h)
         extra = (min(n_small_text, n_cand + args.sample) if args.sample else n_small_text) - n_cand
-        print(f"\n[dry-run] Size tiers: " + ", ".join(
+        print("\n[dry-run] Size tiers: " + ", ".join(
             f"{t} {sum(1 for x in tier if x == t):,}" for t in TIERS))
         print(f"[dry-run] Alignment calls: ~{n_cand} small (pre-filter) + {n_ml} mid/large"
               + (f" + up to ~{max(0, extra):,} more small (no pre-filter)" if full else "")

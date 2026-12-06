@@ -6,7 +6,6 @@ got before. One with an entry gets extra research text, a wider "nearby"
 named leads that are always scored, shown on their own sheet, not penalised
 for distance, explained with the researcher's note - and taken from the
 all-US list when this run's list does not have them."""
-import json
 import math
 import unittest
 
@@ -15,7 +14,7 @@ import pandas as pd
 import yaml
 
 from nexus import faculty_notes as fn
-from tests.harness import FakeOpenAI, TempProject, _ChatResp, install_fake_openai
+from tests.harness import FakeOpenAI, TempProject, install_fake_openai
 
 FACULTY = "Ioulia Valla"
 LEAD = "Pyro Energy"                     # "Pyro Energy Inc." is in the test companies

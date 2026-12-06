@@ -5,7 +5,6 @@ as NaN, footer rows after the data, missing files) and verifies the faculty
 flag is written without damaging the rest of the sheet.
 """
 import unittest
-from pathlib import Path
 
 import openpyxl
 
