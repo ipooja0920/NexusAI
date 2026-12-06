@@ -176,7 +176,9 @@ the same direction: 1.0 means essentially the same meaning, near 0 means
 unrelated. Ranking every company by the cosine similarity between its
 description embedding and the faculty profile embedding gives a
 "most semantically relevant first" ordering of the entire datasource —
-computed in a fraction of a second, with no LLM calls.
+with no AI calls - a few seconds per search on a 30,000-company list (one
+search took 3.3 s in testing; a run makes one per profile, keyword, note,
+lead and the publications, so about a minute in all).
 
 Why this approach instead of keyword or industry-classification filtering:
 keywords are brittle. A catalysis professor's best match might describe
@@ -192,7 +194,7 @@ cached permanently (keyed by a hash of the text embedded, so an edited
 description automatically re-embeds). Each faculty run embeds only its own
 search texts (profile, keywords, notes, publication titles), and those are
 cached too. The similarity ranking itself is recomputed in memory each run —
-it is too cheap to be worth storing.
+it is quick enough that storing it is not worth it.
 
 The shortlist is deliberately **generous** (300 companies by the whole
 profile, plus extra places for each separate search — see §3.3) because it
@@ -236,8 +238,9 @@ The AI thinks: *"Nanomaterials for catalysis, and the professor works on
 catalysts — strong fit."* → **8 out of 9, with a written reason**
 
 Note that a high alignment score does not decide the ranking by itself:
-alignment is 30% of the overall score, and 45% of the score is pure
-arithmetic (distance, revenue, size) that no description can influence.
+alignment is 30% of the overall score, and 55% of the score is
+arithmetic from data (distance, revenue, size, funding) that no description
+can influence.
 In test runs, Cerion's 8/9 alignment — the highest in the pool — still
 ranked it only 7th overall because of its distance from Storrs.
 
@@ -528,6 +531,10 @@ NexusAI/                       (project folder; the product is BridgeAI)
   (`data/cache/embeddings.json`, about 4 GB and growing with each new company
   list) into memory, which needs several times that in RAM; a 4 GB machine
   stops the run. A compact storage format would remove the limit.
+- **Shortlist speed.** Each similarity search compares the profile with every
+  company one at a time (a few seconds on a 30,000-company list), so the
+  searches take about a minute per run; comparing all companies at once
+  would make it a fraction of a second.
 - **Mac-only helpers.** `run_enrich.sh` and `caffeinate` exist only on Mac /
   Linux; on Windows run `combine_companies.py` then `enrich_companies.py`
   and keep the PC awake through its power settings.
