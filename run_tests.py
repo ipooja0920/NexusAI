@@ -47,6 +47,7 @@ SUITES = [
     ("Faculty notes (leads, distance, extra text)", "tests.test_faculty_notes"),
     ("Shortlist: companies vs clinics", "tests.test_shortlist"),
     ("Download contact (CONTACT_EMAIL)", "tests.test_contact"),
+    ("Hidden columns in match workbooks", "tests.test_hidden_columns"),
     ("Shared companies app (overlap)", "tests.test_overlap"),
     ("Shared companies app QA (cross-check, page)", "tests.test_overlap_qa"),
     ("End-to-end pipeline", "tests.test_pipeline"),

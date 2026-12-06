@@ -267,6 +267,10 @@ memorized.
 | All Companies | Every company: scores, the three alignment votes, Stage (how far it got), Found By (which search brought it in). |
 | Run Info | Profile used, publications used, model, votes, company counts per tier, shortlist counts, weights, tab order, faculty notes used. |
 
+On the top-50 and leads tabs, Organisation Type (D) and Overall Score
+through Parent Company (F–W) are hidden columns — kept in the file and shown
+with Excel's Unhide; set in `config.yaml` `output.hidden_columns`.
+
 ### 3.8 Faculty notes
 
 `data/input/faculty_notes.yaml` adjusts one faculty member's run; anyone not
@@ -382,7 +386,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure
-├── run_tests.py                598 tests, stubbed AI, no network
+├── run_tests.py                603 tests, stubbed AI, no network
 ├── nexus/                      the shared library
 │   ├── settings.py, cache.py, excel_io.py
 │   ├── capitaliq_layout.py     columns found by header name

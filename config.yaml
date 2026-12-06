@@ -143,6 +143,33 @@ funnel:
   # Capital IQ "Company Status" values left out of every tab
   exclude_status: [Acquired, Out of Business, Liquidating]
 
+# --------- Output workbook (match_faculty.py) ------------------------
+output:
+  # columns hidden on the top-50 and Researcher's leads tabs. They stay in
+  # the file: in Excel select the columns either side, right-click > Unhide
+  # (or select all and Format > Hide & Unhide > Unhide Columns).
+  # [] shows every column. All Companies and Run Info are never hidden.
+  hidden_columns:
+    - Organisation Type
+    - Overall Score
+    - Sector Match
+    - Website
+    - Distance (mi)
+    - Employees
+    - Revenue ($USDmm)
+    - Distance Score
+    - Employee Score
+    - Revenue Score
+    - Alignment Score (1-9)
+    - Alignment Votes
+    - Alignment Reason
+    - Partnership Score (1-9)
+    - Partnership Reason
+    - Funding Score (0-1)
+    - Funding Reason
+    - Status
+    - Parent Company
+
 # --------- Score weights (must sum to 1.0) ---------------------------
 weights:
   distance: 0.25

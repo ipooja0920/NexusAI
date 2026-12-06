@@ -349,7 +349,10 @@ workflow fields are never read. The profile used is in **Run Info**.
 
 Companies are ranked **separately in three size tiers** (revenue, `size_tiers`
 in config.yaml); hospitals and clinics are taken out of those tabs and ranked on
-one sheet of their own. Workbook tabs:
+one sheet of their own. On the top-50 and Researcher's leads tabs, columns D
+(Organisation Type) and F–W (Overall Score … Parent Company) are **hidden** —
+all still in the file: select the columns either side (e.g. C and X), right-click the column letters → **Unhide**; or select all (Cmd/Ctrl-A) → Format → Hide & Unhide → Unhide Columns (`output.hidden_columns` in
+config.yaml). Workbook tabs:
 
 | Tab | What it lists |
 |---|---|

@@ -673,6 +673,22 @@ def tier_titles(tiers_cfg: dict) -> dict:
 LEADS_TAB = "Researcher's leads"
 
 
+def hidden_columns(cfg):
+    """config.yaml output.hidden_columns: the columns hidden on the top-50 and
+    leads tabs (None = the default set, [] = none). A name that is not a
+    column is reported, so a typo does not silently leave a column showing."""
+    from nexus.excel_io import RESULT_HEADERS
+    raw = (cfg.raw.get("output") or {}) if cfg is not None else {}
+    if "hidden_columns" not in raw:
+        return None
+    names = [str(x).strip() for x in (raw.get("hidden_columns") or [])]
+    unknown = [x for x in names if x not in RESULT_HEADERS]
+    if unknown:
+        print(f"  [output] config.yaml output.hidden_columns: not a column, ignored: "
+              f"{', '.join(unknown)}")
+    return [x for x in names if x in RESULT_HEADERS]
+
+
 def lead_sources(cfg) -> list:
     """(label, path) of the extra company lists searched for a named lead
     that is not in this run's list (config faculty_notes.lead_sources)."""
@@ -1125,7 +1141,8 @@ def match_one_faculty(fac: dict, companies, cfg: Settings, caches: Caches, clien
     }
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = unique_path(cfg.output_dir / f"{safe_filename(fac['name'])} Match {stamp}.xlsx")
-    write_faculty_output(out_path, fac, tabs, run_info, all_rows=all_rows)
+    write_faculty_output(out_path, fac, tabs, run_info, all_rows=all_rows,
+                         hidden_columns=hidden_columns(cfg))
     caches.save_all()
     u = scoring.USAGE
     print(f"\n  [usage] {u['calls']:,} AI calls, {u['prompt_tokens']:,} tokens in, "

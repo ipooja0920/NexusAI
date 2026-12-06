@@ -256,6 +256,14 @@ ALL_COLUMNS = [
 ]
 
 RESULT_HEADERS = [h for h, _, _ in RESULT_COLUMNS]
+
+# Columns hidden on the top-50 and leads tabs when config.yaml gives no
+# output.hidden_columns: Organisation Type, and Overall Score through Parent
+# Company. They stay in the file - select the columns either side,
+# right-click > Unhide.
+DEFAULT_HIDDEN = (["Organisation Type"] +
+                  RESULT_HEADERS[RESULT_HEADERS.index("Overall Score"):
+                                 RESULT_HEADERS.index("Parent Company") + 1])
 ALL_HEADERS = [h for h, _, _ in ALL_COLUMNS]
 
 _ROUND4 = {"overall_score", "prelim_score", "distance_score", "employee_score", "revenue_score"}
@@ -276,7 +284,7 @@ def unique_path(path: Path) -> Path:
         n += 1
 
 
-def _sheet(wb, title: str, columns, rows, freeze: str, first: bool = False):
+def _sheet(wb, title: str, columns, rows, freeze: str, first: bool = False, hidden=()):
     ws = wb.active if first else wb.create_sheet(title)
     ws.title = title
     ws.append([h for h, _, _ in columns])
@@ -292,8 +300,12 @@ def _sheet(wb, title: str, columns, rows, freeze: str, first: bool = False):
                 v = round(v, 4)
             vals.append(v)
         ws.append(vals)
-    for idx, (_, _, width) in enumerate(columns, start=1):
-        ws.column_dimensions[get_column_letter(idx)].width = width
+    hidden = set(hidden or ())
+    for idx, (header, _, width) in enumerate(columns, start=1):
+        dim = ws.column_dimensions[get_column_letter(idx)]
+        dim.width = width
+        if header in hidden:
+            dim.hidden = True          # Excel: right-click the letters > Unhide
     for row in ws.iter_rows(min_row=2):
         for cell in row:
             cell.alignment = Alignment(vertical="top", wrap_text=True)
@@ -302,15 +314,18 @@ def _sheet(wb, title: str, columns, rows, freeze: str, first: bool = False):
 
 
 def write_faculty_output(path: Path, faculty: dict, tabs, run_info: dict,
-                         all_rows: Optional[List[dict]] = None) -> None:
+                         all_rows: Optional[List[dict]] = None,
+                         hidden_columns: Optional[List[str]] = None) -> None:
     """tabs: {sheet title: ranked rows} - one tab per scoring pass (with the
     300 pre-filter, and over all companies). A plain list is one tab named
     "Top Matches"."""
     if isinstance(tabs, list):
         tabs = {"Top Matches": tabs}
+    # hidden_columns: None = DEFAULT_HIDDEN; [] = show every column
+    hidden = DEFAULT_HIDDEN if hidden_columns is None else list(hidden_columns)
     wb = openpyxl.Workbook()
     for k, (title, rows) in enumerate(tabs.items()):
-        _sheet(wb, title[:31], RESULT_COLUMNS, rows, "C2", first=(k == 0))
+        _sheet(wb, title[:31], RESULT_COLUMNS, rows, "C2", first=(k == 0), hidden=hidden)
     if all_rows:
         _sheet(wb, "All Companies", ALL_COLUMNS, all_rows, "D2")
 

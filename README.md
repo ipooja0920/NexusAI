@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 598 tests
+python run_tests.py                  # 603 tests
 ```
 
 ---
@@ -295,6 +295,13 @@ matching — Run Info shows the number of companies used.
   flags a record that may be out of date — check it still operates.
 - **All Companies → Stage / Found By** tell you how far each company got and
   which search brought it in.
+
+- **Hidden columns.** On the top-50 and Researcher's leads tabs only Rank,
+  Company, Size, Justification and Company Profile show. Column D
+  (Organisation Type) and F–W (Overall Score through Parent Company) are
+  hidden, not removed. To see them, select the columns either side (e.g. C and X), right-click the column letters → **Unhide**; or select all (Cmd/Ctrl-A) → Format → Hide & Unhide → Unhide Columns. The list is
+  `output.hidden_columns` in `config.yaml` (`[]` shows everything). All
+  Companies and Run Info are never hidden.
 
 Column-by-column definitions: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
 
@@ -555,7 +562,8 @@ python inspect_formd.py "Agilix"              # straight to the screen
 
 ## Configuration
 
-Everything tunable is in `config.yaml`: paths, Capital IQ header row, AI
+Everything tunable is in `config.yaml`: paths, Capital IQ header row, hidden
+output columns, AI
 models and concurrency, alignment votes, shortlist sizes, size tiers, tab
 size and order, minimum scores, score weights and component formulas,
 funding and university-track-record settings, faculty-notes lead sources.
@@ -564,7 +572,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 598 tests, stubbed AI, no network
+python run_tests.py          # 603 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 
