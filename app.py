@@ -2,7 +2,7 @@
 
 Start it from the project folder:
 
-    streamlit run app.py
+    python -m streamlit run app.py
 
 It opens in your browser at http://localhost:8501. Upload match workbooks
 (data/output/<Name> Match <date>.xlsx) or use the ones already in

@@ -219,7 +219,7 @@ pauses the run; `jobs` then `kill %1` clears it.
 
 ```bash
 pip install -r requirements.txt   # once - adds Streamlit
-streamlit run app.py              # opens http://localhost:8501; Ctrl-C to stop
+python -m streamlit run app.py    # opens http://localhost:8501; Ctrl-C to stop
 ```
 
 Upload match workbooks (or use the ones in `data/output`); it lists every

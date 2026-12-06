@@ -281,7 +281,7 @@ in it is matched exactly as before (this is tested).
 
 ### 3.8a Shared companies app (`app.py`)
 
-A local Streamlit screen (`streamlit run app.py`) reads several faculty
+A local Streamlit screen (`python -m streamlit run app.py`) reads several faculty
 match workbooks and lists the companies matched by two or more faculty
 members. A company is a match for a faculty member when it is listed on one
 of their top-50 tabs, Hospitals & Clinics or Researcher's leads. Per company
@@ -378,7 +378,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_companies.py         Stage 0 → companies_enriched.xlsx
 ├── run_enrich.sh               combine + enrich in the background (caffeinate)
 ├── match_faculty.py            Stage 1 → data/output/<Name> Match ….xlsx
-├── app.py                      shared-companies screen (streamlit run app.py)
+├── app.py                      shared-companies screen (python -m streamlit run app.py)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure

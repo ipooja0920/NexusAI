@@ -279,13 +279,16 @@ matching — Run Info shows the number of companies used.
 
 - **Verdict** (start of each justification) — research fit only: Best
   (alignment 7–9), Better (5–6), Good (1–4), Fit unclear (no score).
+  Workbooks made before 29 November 2026 say Strong / Moderate / Weak for the
+  same bands.
 - **Overall Score** — research fit (30%) plus distance (25%), partnership
   likelihood (15%), revenue (15%), funding available (10%) and employees
   (5%). Tabs are sorted by it, so a nearby, well-funded Good fit can rank
   above a distant Best fit (`funnel.tab_order: verdict_first` lists Best
   first instead).
 - Mid and Large list only companies with alignment 4 or more; hospitals and
-  clinics also need 4 or more.
+  clinics also need 4 or more. A company the AI could not score (NA) is never
+  listed on a tab — it stays in All Companies.
 - One company per corporate group is listed; the others show "Same group as
   … (listed)" in All Companies.
 - A justification ending "Note: Capital IQ has no website for this company"
@@ -297,15 +300,20 @@ Column-by-column definitions: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md)
 
 ---
 
-## Shared companies app — `streamlit run app.py`
+## Shared companies app — `python -m streamlit run app.py`
 
 A browser screen that lists the companies matched by **two or more** faculty
 members, from their match workbooks.
 
 ```bash
 pip install -r requirements.txt     # once - adds Streamlit
-streamlit run app.py                # opens http://localhost:8501
+python -m streamlit run app.py      # opens http://localhost:8501
 ```
+
+`python -m streamlit` uses the Streamlit of the Python you activated (the
+project's `venv`). A plain `streamlit run` can pick up another installation —
+e.g. Anaconda's older one — which is what caused an earlier "'str' object
+cannot be interpreted as an integer" error. Same command on Mac and Windows.
 
 - **QA before results:** every time, the app checks its result against the
   workbooks, read a second time with separate code (`nexus/overlap_check.py`):
@@ -355,10 +363,12 @@ data/
 │   └── Faculty Database.xlsx    older faculty list (Flag column)
 ├── sources/                    downloaded public data (re-downloadable)
 │   ├── formd/  sbir/  xbrl/  openalex/  ...
-├── cache/                      computed by us (delete only to force a rebuild)
+├── cache/                      computed by us (delete only to force a rebuild);
+│   │                           about 4 GB and growing - copy it when moving computers
 │   ├── geocode.json, embeddings.json, company_profiles.json
 │   ├── alignment_scores.json, company_scores.json   AI answers
-│   └── *_clean.csv, openalex_*.csv                  cleaned source data
+│   ├── *_clean.csv, openalex_*.csv                  cleaned source data
+│   └── funding_*.json, rd_xbrl.json                 older scripts (not used now)
 ├── datasets/                   saved company lists (also the lead sources)
 ├── review/                     sheets to check by eye (export_formd_raw.py, older scripts)
 ├── output/                     one workbook per faculty run
