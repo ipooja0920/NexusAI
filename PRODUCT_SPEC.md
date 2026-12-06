@@ -24,6 +24,9 @@ a test suite checks the code (§9).
 
 ## 2. Background: the existing (v1) architecture
 
+*The v1 scripts are not in this repository; this section is the record of
+how v1 worked and is not checked against code.*
+
 The first-generation system was built around a **per-professor screening
 drop** workflow:
 
@@ -91,7 +94,13 @@ export or a source changes.
 
 **Combine** attaches facts from public datasets to each Capital IQ company
 (§5) and computes no scores, so the matching of sources can be checked on
-its own. A company listed twice is kept once only when it is known to be the
+its own. It fills two Capital IQ figures, and only where Capital IQ has none:
+**revenue** from the company's own SEC filing (however old; `revenue_source`
+says "SEC XBRL (year)") and **employees** from its latest SBIR award
+(`employees_source` says "SBIR (year)"). A figure Capital IQ has is never
+replaced; Capital IQ's "-" counts as none, its 0 as a reported zero for
+revenue. The filled revenue counts for the size tier and both fill-ins for
+the size scores. A company listed twice is kept once only when it is known to be the
 same company (same name and same website, or same ZIP when there is no
 website).
 
@@ -110,7 +119,8 @@ website).
 - **Company profile.** For companies with SBIR/STTR, ClinicalTrials.gov or
   OpenAlex text, an AI-written ~150-word profile combining the Capital IQ
   description with that text (no people's names; cached). Others keep their
-  Capital IQ description.
+  Capital IQ description (with a short "research focus" from the sources
+  added if a profile could not be written).
 - **Embedding** of the profile, for the shortlist (§3.4).
 
 Outputs `data/companies_enriched.xlsx`, which carries the source columns each
@@ -333,7 +343,7 @@ every detail field, the Excel download); the result appears only if all pass.
 | Partnership | 15% | AI, 1–9, normalised across the companies given it; NA → 0.5; then + academic adjustment (bonuses, together at most +0.15: funded university papers +0.10; past SBIR/STTR or clinical-trial university partner +0.05 each; co-wrote papers with a university +0.05; any SBIR/STTR award +0.03. Penalties, together at most −0.10: university partner on a running award or trial −0.05 each), kept within 0–1 |
 | Revenue | 15% | Size fit: under $5m → 0.2; $5m–$100m → 0.4; **$100m–$1bn → 1.0**; $1bn → $5bn tapering 1.0 → 0.2; above $5bn → 0.2; no figure → 0.5 |
 | Funding | 10% | Money available now, 0–1 from data (no AI): the best of Form D raised since 2025, SEC cash + short-term investments, SEC R&D expense and running SBIR/STTR awards, each on a log scale (a figure below the scale's floor scores down to 0) and, above 0.5, aged towards 0.5 by its year; funding university papers since 2025 → 1.0; no evidence → 0.5, or 0.55 for a company under $100m (or of unknown revenue) that raised private money before |
-| Employees | 5% | `min(1, employees / 1000)` |
+| Employees | 5% | `min(1, employees / 1000)`; no figure → 0 (unlike revenue, not neutral). Capital IQ often has none for private companies — in one 7,116-company list 85% had no figure even after the SBIR fill-in |
 
 The preliminary score uses distance, employees, revenue and alignment only,
 re-weighted to sum to 1. All weights and thresholds are in `config.yaml`.
@@ -420,9 +430,9 @@ NexusAI/                       (project folder; the product is BridgeAI)
 |---|---|---|
 | `input/*` | **You** | Read-only to the programs (except the Faculty Database Flag cell). |
 | `sources/*` | You, or a `fetch_*` script | Downloaded public data. |
-| `cache/*` | The clean steps and the AI calls | Grows over time; this is what makes re-runs cheap. Delete a file only to force a rebuild. |
+| `cache/*` | The clean steps, geocoding, embeddings and the AI calls | Grows over time (about 4 GB); this is what makes re-runs cheap. Delete a file only to force a rebuild. |
 | `companies_combined.xlsx` | `combine_companies.py` | Rebuilt from the raw export + clean files every run. |
-| `companies_enriched.xlsx` | `enrich_companies.py` | Rebuilt every run; can never drift from the export. |
+| `companies_enriched.xlsx` | `enrich_companies.py` | Rebuilt from the combined file every run. `./run_enrich.sh` rebuilds both, so they match the current export; running `enrich_companies.py` alone uses whatever combined file is there. |
 | `datasets/<name>/` | You | Saved company lists; also where faculty-notes leads are looked up. |
 | `output/*.xlsx` | `match_faculty.py` | Never overwritten — each run writes a new timestamped file. |
 
@@ -522,7 +532,11 @@ NexusAI/                       (project folder; the product is BridgeAI)
   Linux; on Windows run `combine_companies.py` then `enrich_companies.py`
   and keep the PC awake through its power settings.
 - **The automatic output QA flags, it does not stop.** A failed check is
-  printed and recorded in Run Info, and the workbook is still written.
+  printed and recorded in Run Info, and the workbook is still written. If the
+  check itself crashed, the run would report that faculty member as an
+  error although the workbook had been written.
+- **Missing employee figures score 0**, not a neutral value: companies
+  without one are slightly behind on the 5% employee component.
 - **The Good-fit wording is an instruction to the AI**, not checked: a Good
   fit's justification may still say "weak".
 - **A reported $0** (e.g. SEC cash of exactly 0) counts as "no figure" in the
