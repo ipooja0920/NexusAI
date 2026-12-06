@@ -93,6 +93,16 @@ Requires Python 3.10+. Any Python environment with `requirements.txt`
 installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 `venv/` or `.venv/` by itself.
 
+**Mac and Windows.** The Python steps run on both. `./run_enrich.sh` and
+`caffeinate` are Mac/Linux only: on Windows run `python combine_companies.py`
+then `python enrich_companies.py`, drop `caffeinate -i` from the match
+command, and keep the PC awake through its power settings.
+
+**Memory.** A match run loads the whole embeddings cache
+(`data/cache/embeddings.json`, about 4 GB and growing) into memory and needs
+several times that in RAM; on a machine with little memory the run is
+stopped ("Killed").
+
 Check the install — no API key or network needed:
 
 ```bash
@@ -617,4 +627,5 @@ running, and you did not create it, the lock is left over and can be removed.
 | `CONTACT_EMAIL is not set` (fetch_sec_xbrl.py) | Add `CONTACT_EMAIL=you@example.com` (your real address) to `.env`. |
 | `BadZipFile: File is not a zip file` | The export is an `.xls` renamed to `.xlsx` — re-save it as a real `.xlsx`. |
 | `check_export.py` reports a missing or empty column | Add that data item to the Capital IQ screen and export again. |
+| `Killed`, or the computer slows to a crawl, during a match run | Not enough memory for the embeddings cache (about 4 GB, loaded whole) — close other programs or use a machine with more RAM. |
 | Results show the wrong number of companies | `companies_enriched.xlsx` is another list — re-run `./run_enrich.sh` for the right export. |

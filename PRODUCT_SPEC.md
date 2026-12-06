@@ -189,8 +189,8 @@ profile, plus extra places for each separate search — see §3.3) because it
 is the funnel's only lossy step: anything it drops can never be recovered
 downstream. Cheap steps should over-include; expensive steps
 narrow. The cutoff is a config value that can be raised — or set to 0 to
-score the entire datasource. With fewer companies than the cutoff (e.g. a
-61-company test file), the pre-filter simply doesn't activate.
+score the entire datasource. With fewer companies than the cutoff (e.g. the
+8-company test file), the pre-filter simply doesn't activate.
 
 ### 3.5 The "NA problem": how v2 scores small companies
 
