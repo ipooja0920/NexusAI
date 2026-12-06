@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 603 tests, no API key or network needed
+python run_tests.py          # 610 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -226,6 +226,9 @@ Upload match workbooks (or use the ones in `data/output`); it lists every
 company listed for two or more faculty, with each one's verdict - shown only
 after "QA passed" (it checks its result against the workbooks every time).
 Runs only on this computer.
+
+Each match run and each enrichment ends with an automatic check of its own
+output: `[QA] ... passed N/N checks`, or FAILED with what failed.
 
 ## 5. Checking a number
 

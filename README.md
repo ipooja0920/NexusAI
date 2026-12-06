@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 603 tests
+python run_tests.py                  # 610 tests
 ```
 
 ---
@@ -296,6 +296,18 @@ matching — Run Info shows the number of companies used.
 - **All Companies → Stage / Found By** tell you how far each company got and
   which search brought it in.
 
+- **Automatic QA.** Every match run ends with `[QA] <Name> match workbook:
+  passed N/N checks` — or **FAILED** and the checks that failed. It re-reads
+  the workbook it just wrote: at most 50 per tab, ranks, order, minimum
+  research-fit scores (Mid/Large and hospitals/clinics 4), no unscored or
+  excluded-status company listed, clinics only on their sheet, verdict =
+  score, no "my work", the website note, scores in range, partnership and
+  funding present, no company on two tabs, All Companies agrees, hidden
+  columns, Run Info weights. The result is also in Run Info ("Output QA").
+  Enrichment ends the same way (`[QA] enriched file`): every company's
+  distance, employee, revenue, funding and academic scores re-computed from
+  their inputs, same companies as the combined file. These check the real
+  output; `python run_tests.py` (below) checks the code.
 - **Hidden columns.** On the top-50 and Researcher's leads tabs only Rank,
   Company, Size, Justification and Company Profile show. Column D
   (Organisation Type) and F–W (Overall Score through Parent Company) are
@@ -572,7 +584,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 603 tests, stubbed AI, no network
+python run_tests.py          # 610 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 ```
 

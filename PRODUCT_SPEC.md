@@ -267,6 +267,14 @@ memorized.
 | All Companies | Every company: scores, the three alignment votes, Stage (how far it got), Found By (which search brought it in). |
 | Run Info | Profile used, publications used, model, votes, company counts per tier, shortlist counts, weights, tab order, faculty notes used. |
 
+**Automatic output QA** (`nexus/output_check.py`): every match run checks the
+workbook it wrote (about 20 rules: tab size, ranks, order, minimum scores,
+unscored / excluded / provider placement, verdict = score, voice, website
+note, score ranges, partnership and funding present, no company on two tabs,
+All Companies, hidden columns, weights), prints "QA passed" or the failures
+and records it in Run Info; every enrichment re-computes each company's
+scores from their inputs and compares.
+
 On the top-50 and leads tabs, Organisation Type (D) and Overall Score
 through Parent Company (F–W) are hidden columns — kept in the file and shown
 with Excel's Unhide; set in `config.yaml` `output.hidden_columns`.
@@ -386,7 +394,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
 │                               more, but clean_formd.py uses enrich_funding.py's Form D reader
 ├── export_formd_raw.py, inspect_formd.py               check a Form D figure
-├── run_tests.py                603 tests, stubbed AI, no network
+├── run_tests.py                610 tests, stubbed AI, no network
 ├── nexus/                      the shared library
 │   ├── settings.py, cache.py, excel_io.py
 │   ├── capitaliq_layout.py     columns found by header name
@@ -397,6 +405,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 │   ├── contact.py              download contact address, from .env
 │   ├── overlap.py              companies shared by several faculty (app.py)
 │   ├── overlap_check.py        the app's QA checks, from the workbooks
+│   ├── output_check.py         automatic QA after each match run and enrichment
 ├── tests/
 ├── docs/DATA_DICTIONARY.md
 └── data/                       git-ignored (licensed and internal data)

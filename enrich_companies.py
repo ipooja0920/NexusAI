@@ -321,6 +321,10 @@ def main() -> int:
           f"{(f < cfg.funding['missing_score']).sum():,} below, "
           f"{(f == cfg.funding['missing_score']).sum():,} neutral (no record)")
     print(f"Academic adjustment: {(a > 0).sum():,} positive, {(a < 0).sum():,} negative")
+    # automatic QA: every score re-computed from its inputs, against the combined file
+    from nexus import output_check
+    output_check.report("enriched file", output_check.check_enriched(
+        cfg.companies_enriched, combined_path, cfg))
     print(f"\nDone in {time.time()-t0:.0f}s.")
     return 0
 

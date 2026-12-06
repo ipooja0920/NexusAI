@@ -44,6 +44,7 @@ from nexus import scoring
 from nexus.cache import Caches
 from nexus.excel_io import (read_enriched, read_faculty, set_faculty_flag,
                             unique_path, write_faculty_output)
+from nexus import output_check
 from nexus.faculty_registration import (name_key, read_registration, research_profile,
                                         same_person,
                                         sector_match)
@@ -1144,6 +1145,10 @@ def match_one_faculty(fac: dict, companies, cfg: Settings, caches: Caches, clien
     write_faculty_output(out_path, fac, tabs, run_info, all_rows=all_rows,
                          hidden_columns=hidden_columns(cfg))
     caches.save_all()
+    # automatic QA of the workbook just written: printed, and kept in Run Info
+    qa = output_check.check_match_workbook(out_path, cfg)
+    output_check.record_in_run_info(out_path, output_check.summary_line(qa))
+    output_check.report(f"{fac['name']} match workbook", qa)
     u = scoring.USAGE
     print(f"\n  [usage] {u['calls']:,} AI calls, {u['prompt_tokens']:,} tokens in, "
           f"{u['completion_tokens']:,} out, {time.time()-t_start:.0f}s")
