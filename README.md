@@ -96,7 +96,7 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 610 tests
+python run_tests.py                  # 613 tests
 ```
 
 ---
@@ -584,12 +584,16 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 610 tests, stubbed AI, no network
+python run_tests.py          # 613 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
+python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```
 
 Every test builds its own throwaway project, so it never touches `data/`.
-Run it after any code change.
+Run it after any code change. PRODUCT_SPEC.md §9 lists every test group
+and Appendix A every test; adding or removing a test fails the
+"Docs in step with the tests" group until §9 and Appendix A are updated
+(Appendix A comes from `--catalogue`).
 
 ## Saving changes to GitHub
 
