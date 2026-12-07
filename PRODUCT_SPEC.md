@@ -66,16 +66,19 @@ column.
 
 > **Never pay twice for work that doesn't change between runs.**
 
-Everything that depends only on the *company* is computed once and cached.
-Only work that depends on the *specific professor* runs per matching — and
-its AI answers are cached too, so a re-run or an interrupted run is cheap.
+Every costly step that depends only on the *company* - address lookup,
+AI profile, embedding, partnership answer - is done once and cached (§6.2);
+cheap arithmetic such as the funding score is simply recalculated. Per
+matching, only the work that depends on the *specific professor* is new -
+and its AI answers are cached too, so a re-run or an interrupted run is
+cheap.
 
 ### 3.1 Inputs
 
 | Input | Used for |
 |---|---|
 | Capital IQ export (`companies_raw.xlsx`) | The company list. Columns are found by **header name** (any order); `check_export.py` reports a missing or nearly empty column before anything runs. |
-| Registration form (`BDIFR Faculty Registration From-documents.csv`) | The research profile: keywords, research description, nature of research, primary/secondary industry sector, department, industry-interest notes. Contact and identity fields are never read. |
+| Registration form (`BDIFR Faculty Registration From-documents.csv`) | The research profile: keywords, research description, nature of research, primary/secondary industry sector, department, industry-interest notes. The name is read to find the faculty member and the school is added to the profile. Two other answers (previous experience with industry, a specific company already in mind) are read but not used. Email, submitter and ID columns are never read. |
 | Scholarly-contributions CSVs (`data/input/publications/`) | Up to 12 titles, weighted by age and type, are added to the profile; all titles are also searched as their own shortlist query. Only Name, Title, Type and Year are used. |
 | Faculty notes (`data/input/faculty_notes.yaml`, optional) | Per-faculty adjustments: extra research text, named leads, a wider "nearby" distance, publications to ignore (§3.8). |
 
@@ -138,7 +141,7 @@ stays in `data/companies_combined.xlsx`.
 | **Alignment (AI)** | Each company is scored 1–9 against the profile from its name **and** its profile text. The rubric judges first *how* the researcher works (methods, tools) and then *what* they study. Each company is asked **three times**; the middle numeric answer counts (NA only if all three are NA). A company left at NA is not listed on any tab (it stays in All Companies). Cached per profile + company text. |
 | **Minimum alignment** | Mid and Large companies need 4 or more to be listed; hospitals and clinics (any tier) need 4 or more. |
 | **Preliminary score** | Distance, employees, revenue and alignment (renormalised weights) rank the scored companies. |
-| **Partnership (AI)** | The top 100 companies and the top 100 providers per tab by preliminary score get a 1–9 partnership-likelihood score. The prompt includes the company's university track record. Cached per company, so shared across faculty. NA counts as neutral (0.5). |
+| **Partnership (AI)** | The top 100 companies and the top 100 providers per tab by preliminary score get a 1–9 partnership-likelihood score. The prompt includes the company's university track record. Cached per company, so shared across faculty. NA counts as neutral (0.5); an NA answer is saved too and reused, not asked again. |
 | **Overall score** | 30% alignment + 25% distance + 15% partnership (+ academic adjustment) + 15% revenue + 10% funding + 5% employees (§4). |
 | **Corporate groups** | A parent and its subsidiaries are listed once: within a tab by the highest-ranked member; across the size tabs by the member with the higher alignment score (a tie goes to the larger tier). The others show "Same group as … (listed)". Groups come from the parent named in Capital IQ descriptions and from near-identical names; parent names are compared without legal forms (Ltd, AG, SE, plc …), but "Merck KGaA" stays apart from "Merck & Co.". |
 | **Tabs** | Top 50 per size tier, sorted by overall score (`tab_order: overall`; `verdict_first` lists Best fits first). Hospitals and clinics of every size share one sheet. |
@@ -461,8 +464,8 @@ at an address comes from the Capital IQ export each time.
 | `embeddings.db` (SQLite) | Embeddings, 1,536 32-bit numbers each | sha256 of the text embedded (company name + profile, or a faculty search text) | enrichment (companies), matching (faculty search texts) | 125,231; 1.0 GB |
 | `geocode.json` | Location and which service found it; failures too, so a bad address is not retried | the cleaned address | enrichment | 103,803; 14 MB |
 | `company_profiles.json` | AI-written company profiles | sha256 of profile version + model + source text | enrichment | 7,685; 9 MB |
-| `alignment_scores.json` | Every research-fit answer (score and reason), one per vote | sha256 of prompt version + model + faculty profile + company + industry + company text (+ vote number) | matching | 59,820; 18 MB |
-| `company_scores.json` | Partnership answers, shared across faculty | company name + a hash of prompt version + company text + university track record | matching | 3,044; 1 MB |
+| `alignment_scores.json` | Every numeric research-fit answer (score and reason), one per vote | sha256 of prompt version + model + faculty profile + company + industry + company text (+ vote number) | matching | 59,820; 18 MB |
+| `company_scores.json` | Partnership answers, shared across faculty - NA answers included (83 of 3,044) | company name + a hash of prompt version + company text + university track record | matching | 3,044; 1 MB |
 | `*_clean.csv`, `openalex_*.csv` | Cleaned public data | read whole by `combine_companies.py` | the clean steps | about 470 MB |
 | `embeddings.json` | The old embeddings - a backup, no longer read | - | nothing (copied into `embeddings.db` once) | 3.9 GB |
 | `funding_*.json`, `rd_xbrl.json` | Results of the older scripts | - | not used now | small |
@@ -470,7 +473,10 @@ at an address comes from the Capital IQ export each time.
 **Saving.** A JSON cache is rewritten whole, and only when something in it
 changed: during a run (research-fit answers every 500, enrichment every
 2,500 companies) and at the end. `embeddings.db` adds rows on each save.
-A failed AI answer is never saved, so it is asked again next run. Ctrl-C
+A research-fit answer of NA (a failed call, or the model saying it has no
+information - the two look the same) is never saved, so it is asked again
+next run; a partnership NA is saved and reused as neutral. A profile that
+could not be written is not saved. Ctrl-C
 during matching keeps the answers made so far.
 
 **Starting again.** Changing a prompt version in the code (`ALIGN_VERSION`,
@@ -550,9 +556,10 @@ again.
 ### Coverage gaps in the source data
 
 - Several fields these datasets offer are only partly filled. Where a field
-  is missing, it means *unknown*, never *no* — a blank university end date
-  does not mean the collaboration ended, and a company with no recorded
-  award is not necessarily unfunded.
+  is missing, it means *unknown*, never *no* — an SBIR award with no end
+  date (about half the file, mostly before 2015) counts as not running, so
+  its university partner is listed as past even if the work continued; and
+  a company with no recorded award is not necessarily unfunded.
 - Because of that, the "current university partnership" signal can confirm
   a live collaboration but can never rule one out, and will always
   under-report. The historical partnership list is the more complete field.
@@ -569,9 +576,10 @@ again.
 ### Running and tooling
 
 - **Shortlist speed.** Each similarity search compares the profile with every
-  company one at a time (a few seconds on a 30,000-company list), so the
-  searches take about a minute per run; comparing all companies at once
-  would make it a fraction of a second.
+  company one at a time - a few seconds per search on a 30,000-company
+  list, so about a minute per run there (Na Li's 7,000-company shortlist
+  took 7 seconds); comparing all companies at once would make it a fraction
+  of a second.
 - **Two runs at once.** Embeddings are safe (SQLite adds rows). The JSON
   caches are not: each run rewrites the whole file when it saves, so the run
   that saves last drops the other run's new addresses, profiles or AI

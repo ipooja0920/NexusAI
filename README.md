@@ -118,7 +118,7 @@ python run_tests.py                  # 623 tests
 | File | What it is | Notes |
 |---|---|---|
 | `data/input/companies_raw.xlsx` | Capital IQ screening export | Must be a real `.xlsx` (see below). Exact name. |
-| `data/input/BDIFR Faculty Registration From-documents.csv` | BD-IFR faculty registration form export | **Exact name** — "From", not "Form". Only research fields are read. |
+| `data/input/BDIFR Faculty Registration From-documents.csv` | BD-IFR faculty registration form export | **Exact name** — "From", not "Form". Research answers, name, school and department are used; email, submitter and ID columns are never read. |
 | `data/input/publications/*.csv` | Scholarly-contributions exports, one or more | Matched to the faculty member by the `Name` column; only Name, Title, Type and Year are used. |
 | `data/input/faculty_notes.yaml` | Optional per-faculty adjustments | See *Faculty notes* below. |
 | `data/input/Faculty Database.xlsx` | Older faculty list with a `Flag` column | Run with no `--faculty` / `--row` to match everyone with `Flag = N`; `--faculty` also looks here if the name is not on the registration form. |
