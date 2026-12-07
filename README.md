@@ -98,15 +98,17 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 then `python enrich_companies.py`, drop `caffeinate -i` from the match
 command, and keep the PC awake through its power settings.
 
-**Memory.** A match run loads the whole embeddings cache
-(`data/cache/embeddings.json`, about 4 GB and growing) into memory and needs
-several times that in RAM; on a machine with little memory the run is
-stopped ("Killed").
+**Memory.** Embeddings are kept in SQLite (`data/cache/embeddings.db`,
+about 1 GB). A match run reads only the companies in its list - on a
+7,000-company list a run needs about 0.5 GB of memory, and the saved data
+opens in under a second. (Until December 2026 they were in `embeddings.json`,
+about 4 GB, read whole every run; it was copied into the database once and
+is kept as a backup - see *The data/ folder*.)
 
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 613 tests
+python run_tests.py                  # 623 tests
 ```
 
 ---
@@ -393,8 +395,12 @@ data/
 ├── sources/                    downloaded public data (re-downloadable)
 │   ├── formd/  sbir/  xbrl/  openalex/  ...
 ├── cache/                      computed by us (delete only to force a rebuild);
-│   │                           about 4 GB and growing - copy it when moving computers
-│   ├── geocode.json, embeddings.json, company_profiles.json
+│   │                           about 1.6 GB, plus the 3.9 GB embeddings.json backup;
+│   │                           copy it when moving computers
+│   ├── embeddings.db                                embeddings (SQLite), read per company
+│   ├── embeddings.json                              the old embeddings - backup only, no
+│   │                                                longer used; delete it to free 3.9 GB
+│   ├── geocode.json, company_profiles.json
 │   ├── alignment_scores.json, company_scores.json   AI answers
 │   ├── *_clean.csv, openalex_*.csv                  cleaned source data
 │   └── funding_*.json, rd_xbrl.json                 older scripts (not used now)
@@ -594,7 +600,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 613 tests, stubbed AI, no network
+python run_tests.py          # 623 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```
@@ -627,5 +633,6 @@ running, and you did not create it, the lock is left over and can be removed.
 | `CONTACT_EMAIL is not set` (fetch_sec_xbrl.py) | Add `CONTACT_EMAIL=you@example.com` (your real address) to `.env`. |
 | `BadZipFile: File is not a zip file` | The export is an `.xls` renamed to `.xlsx` — re-save it as a real `.xlsx`. |
 | `check_export.py` reports a missing or empty column | Add that data item to the Capital IQ screen and export again. |
-| `Killed`, or the computer slows to a crawl, during a match run | Not enough memory for the embeddings cache (about 4 GB, loaded whole) — close other programs or use a machine with more RAM. |
+| `Killed`, or the computer slows to a crawl, during a match run | Should no longer happen (embeddings are read per company from `embeddings.db`). If it does, close other programs and check `embeddings.db` exists in `data/cache`. |
+| `[cache] moving embeddings.json into embeddings.db` at the start of a run | One time only, when the database does not exist yet (about a minute); later runs skip it. The old file is left untouched. |
 | Results show the wrong number of companies | `companies_enriched.xlsx` is another list — re-run `./run_enrich.sh` for the right export. |

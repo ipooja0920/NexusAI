@@ -191,7 +191,14 @@ Capital IQ's industry for the Sector Match column and the justification.
 
 Cost and storage: company embeddings are computed once in Stage 0 and
 cached permanently (keyed by a hash of the text embedded, so an edited
-description automatically re-embeds). Each faculty run embeds only its own
+description automatically re-embeds) in SQLite, `data/cache/embeddings.db`
+(`nexus/vector_store.py`): one row per embedding, 1,536 32-bit numbers. A run
+reads only the rows it needs - opening takes under a second and a run on a
+7,000-company list peaks around 0.5 GB of memory. The shortlist search
+already compared 32-bit numbers, so the results are identical to the old
+`embeddings.json` (about 4 GB, read whole every run); that file was copied
+in once - 125,231 embeddings, verified bit for bit - and is kept untouched
+as a backup. Each faculty run embeds only its own
 search texts (profile, keywords, notes, publication titles), and those are
 cached too. The similarity ranking itself is recomputed in memory each run —
 it is quick enough that storing it is not worth it.
@@ -422,6 +429,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 │   ├── overlap.py              companies shared by several faculty (app.py)
 │   ├── overlap_check.py        the app's QA checks, from the workbooks
 │   ├── output_check.py         automatic QA after each match run and enrichment
+│   ├── vector_store.py         embeddings in SQLite (data/cache/embeddings.db)
 ├── tests/                      one file per test group (§9.1)
 ├── docs/DATA_DICTIONARY.md
 └── data/                       git-ignored (licensed and internal data)
@@ -433,7 +441,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 |---|---|---|
 | `input/*` | **You** | Read-only to the programs (except the Faculty Database Flag cell). |
 | `sources/*` | You, or a `fetch_*` script | Downloaded public data. |
-| `cache/*` | The clean steps, geocoding, embeddings and the AI calls | Grows over time (about 4 GB); this is what makes re-runs cheap. Delete a file only to force a rebuild. |
+| `cache/*` | The clean steps, geocoding, embeddings and the AI calls | Grows over time (about 1.6 GB, plus the old 3.9 GB `embeddings.json` backup); this is what makes re-runs cheap. Delete a file only to force a rebuild. |
 | `companies_combined.xlsx` | `combine_companies.py` | Rebuilt from the raw export + clean files every run. |
 | `companies_enriched.xlsx` | `enrich_companies.py` | Rebuilt from the combined file every run. `./run_enrich.sh` rebuilds both, so they match the current export; running `enrich_companies.py` alone uses whatever combined file is there. |
 | `datasets/<name>/` | You | Saved company lists; also where faculty-notes leads are looked up. |
@@ -527,10 +535,6 @@ NexusAI/                       (project folder; the product is BridgeAI)
 
 ### Running and tooling
 
-- **Memory.** Every match run loads the whole embeddings cache
-  (`data/cache/embeddings.json`, about 4 GB and growing with each new company
-  list) into memory, which needs several times that in RAM; a 4 GB machine
-  stops the run. A compact storage format would remove the limit.
 - **Shortlist speed.** Each similarity search compares the profile with every
   company one at a time (a few seconds on a 30,000-company list), so the
   searches take about a minute per run; comparing all companies at once
@@ -579,7 +583,8 @@ justifications; verdicts renamed Best / Better / Good fit; special letters in
 names (ı, ø, ł, ß); the download contact address in `.env`; a
 shared-companies screen across faculty (`app.py`) with its own QA gate;
 hidden columns in match workbooks; automatic QA after every match run and
-enrichment; a test suite kept in step with this document (§9).
+enrichment; embeddings in SQLite (seconds to open, ~0.5 GB per run instead
+of many GB); a test suite kept in step with this document (§9).
 
 **Options discussed, not built**
 
@@ -595,10 +600,9 @@ enrichment; a test suite kept in step with this document (§9).
 7. List a large parent alongside its smaller listed subsidiary.
 8. A "Run pipeline" tab in the app: check the export, enrich and match by
    button, with live logs and a list of enriched company lists by industry.
-9. Store the embeddings cache compactly so a run needs far less memory.
-10. Group a parent and its subsidiaries in the shared-companies screen.
-11. A Windows version of `run_enrich.sh`, and the Windows notes in the README.
-12. An industry column in the match workbook and the shared-companies screen
+9. Group a parent and its subsidiaries in the shared-companies screen.
+10. A Windows version of `run_enrich.sh`, and the Windows notes in the README.
+11. An industry column in the match workbook and the shared-companies screen
     (needs a finer Capital IQ industry data item).
 
 ## 9. Testing and quality checks
@@ -610,7 +614,7 @@ output.
 ### 9.1 The test suite (run by hand)
 
 ```
-python run_tests.py               # all 613 tests, about a minute
+python run_tests.py               # all 623 tests, about a minute
 python run_tests.py -v            # each test's name
 python run_tests.py --catalogue   # the list in Appendix A
 ```
@@ -618,7 +622,7 @@ python run_tests.py --catalogue   # the list in Appendix A
 Every test builds its own throwaway project in a temporary folder, with a
 stubbed AI client and geocoder: no API key, no network, and `data/` is never
 read or written. Run it after any code change, a new installation, or a move
-to another computer. Group 36 fails if this table or Appendix A no longer
+to another computer. Group 37 fails if this table or Appendix A no longer
 matches the tests.
 
 | # | Group (file) | Tests | What it covers |
@@ -626,40 +630,41 @@ matches the tests.
 | 1 | **Scoring math** (`tests/test_scoring.py`) | 41 | Revenue and employee parsing; distance, employee and revenue score formulas; min–max normalisation; reading the AI's answers; caches written only when changed. |
 | 2 | **Excel read/write** (`tests/test_data_io.py`) | 20 | Capital IQ export quirks (blank cells, footer rows, missing files); the Faculty Database Flag written without damaging the sheet; enriched-file round trip; outputs never overwritten; workbook layout. |
 | 3 | **Pre-filter & geocoding** (`tests/test_prefilter.py`) | 21 | Text embedded per company; similarity ranking; shortlist selection; address cleaning; distance in miles. |
-| 4 | **Company-name matching** (`tests/test_matching.py`) | 49 | Name normalisation, state and ZIP from addresses, website domains, legal forms, match confidence - built from real rows that once matched wrongly. |
-| 5 | **Company match rule** (`tests/test_company_match_rule.py`) | 35 | Same name / similar name confirmed by website or ZIP / website only; acronyms; repeated Capital IQ rows. |
-| 6 | **Funding join** (`tests/test_funding_join.py`) | 22 | The older funding caches joined onto companies; a missing cache gives blank columns, not an error; ticker parsing. |
-| 7 | **Funding score** (`tests/test_funding_score.py`) | 33 | Log scale, ageing by year, best signal wins, absence vs zero, the R&D sanity rule; academic adjustment bonuses, penalties and caps. |
-| 8 | **SBIR cleaning** (`tests/test_clean_sbir.py`) | 30 | Raw SBIR/STTR awards to one clean row each: values, research institution, running today, UEI, output file. |
-| 9 | **Form D cleaning** (`tests/test_clean_formd.py`) | 29 | Which filings are kept; one fundraise filed several times; separate fundraises; money raised since the last filing. |
-| 10 | **XBRL cleaning** (`tests/test_clean_xbrl.py`) | 23 | SEC frames to one row per company, concept and period; which tag wins; files and columns. |
-| 11 | **XBRL fetch + combine** (`tests/test_xbrl_pipeline.py`) | 35 | Periods asked for; saved downloads reused; ticker, then Form D CIK; revenue filled from SEC. |
-| 12 | **ClinicalTrials.gov cleaning** (`tests/test_clean_clinicaltrials.py`) | 23 | API pages to one row per trial per company; university partners; status; fields; the download. |
-| 13 | **ClinicalTrials.gov combine** (`tests/test_ctgov_combine.py`) | 12 | Trial columns on the combined file and how a company is found. |
-| 14 | **OpenAlex ties fetch** (`tests/test_fetch_openalex_ties.py`) | 5 | Questions asked per company and grouping of the answers (network replaced). |
-| 15 | **OpenAlex cleaning** (`tests/test_clean_openalex.py`) | 5 | Saved answers to the two clean files. |
-| 16 | **OpenAlex combine** (`tests/test_openalex_combine.py`) | 5 | OpenAlex columns on the combined file. |
-| 17 | **SBIR no-UEI grouping** (`tests/test_sbir_grouping.py`) | 3 | Older awards without a UEI grouped by name and legal form, so different companies sharing a word stay apart. |
-| 18 | **Capital IQ export layout** (`tests/test_capitaliq_layout.py`) | 8 | Columns found by header name in any order; a missing column stops with a readable message. |
-| 19 | **Company profiles (AI)** (`tests/test_company_profile.py`) | 5 | Profiles only where SBIR / trial / OpenAlex text exists, built from the description plus that text, cached. |
-| 20 | **Faculty registration form** (`tests/test_faculty_registration.py`) | 7 | Research fields only (never emails); the labelled profile; sector match; a run by --row. |
-| 21 | **Faculty publications** (`tests/test_publications.py`) | 19 | Weights by age and type; their own shortlist search; top titles in the profile; accents, middle names, special letters, a leading "Md". |
-| 22 | **Grounding (no hallucination)** (`tests/test_grounding.py`) | 5 | Prompts forbid outside knowledge; an invented figure or university sends a justification back; plain data-only fallback. |
-| 23 | **Alignment votes** (`tests/test_alignment_votes.py`) | 5 | Three asks per company, the middle numeric score; NA only when every ask is NA. |
-| 24 | **Verdicts in justifications** (`tests/test_verdicts.py`) | 7 | Exactly one verdict, at the start, the one the score gives - on every tab of a real run. |
-| 25 | **Review fixes** (`tests/test_match_fixes.py`) | 18 | NA partnership counts as neutral; excluded statuses; hospitals and clinics labelled; minimum alignment; separate keyword searches; the R&D sanity rule. |
-| 26 | **QA fixes** (`tests/test_qa_fixes.py`) | 23 | Stricter alignment scale and Mid/Large floor 4; vet makers vs clinics; stub descriptions; trial partners; corporate groups; tab order switch. |
-| 27 | **Batch QA fixes (voice, parents, website, vet)** (`tests/test_batch_fixes.py`) | 16 | No "my work"; one parent written two ways is one group; the no-website note; vet product sellers are companies; same-name records kept apart. |
-| 28 | **Faculty notes (leads, distance, extra text)** (`tests/test_faculty_notes.py`) | 13 | No entry = unchanged output; extra research text; distance plateau; ignored publications; leads scored, shown and searched. |
-| 29 | **Shortlist: companies vs clinics** (`tests/test_shortlist.py`) | 4 | Separate shortlist places for companies and hospitals/clinics; clinics listed only from 4. |
-| 30 | **Download contact (CONTACT_EMAIL)** (`tests/test_contact.py`) | 4 | The contact address comes from .env; no address in the download scripts; the SEC download stops without one. |
-| 31 | **Hidden columns in match workbooks** (`tests/test_hidden_columns.py`) | 5 | D and F–W hidden in the file itself, values kept; other sheets untouched; config choices; a real run. |
-| 32 | **Automatic output QA (match + enrich)** (`tests/test_output_check.py`) | 7 | The end-of-run checks pass on a real run, and 17 + 7 deliberate mistakes are each caught by the right check. |
-| 33 | **Shared companies app (overlap)** (`tests/test_overlap.py`) | 13 | Reading match workbooks; counting a company once per faculty; filters; newest run; Excel download; the page. |
-| 34 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 32 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
-| 35 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
-| 36 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
-| | **Total** | **613** | |
+| 4 | **Embeddings in SQLite** (`tests/test_vector_store.py`) | 10 | One-time copy of embeddings.json exact and resumable (entries cut between pieces, damaged file); the old file untouched; shortlist identical to the original values; two runs writing at once. |
+| 5 | **Company-name matching** (`tests/test_matching.py`) | 49 | Name normalisation, state and ZIP from addresses, website domains, legal forms, match confidence - built from real rows that once matched wrongly. |
+| 6 | **Company match rule** (`tests/test_company_match_rule.py`) | 35 | Same name / similar name confirmed by website or ZIP / website only; acronyms; repeated Capital IQ rows. |
+| 7 | **Funding join** (`tests/test_funding_join.py`) | 22 | The older funding caches joined onto companies; a missing cache gives blank columns, not an error; ticker parsing. |
+| 8 | **Funding score** (`tests/test_funding_score.py`) | 33 | Log scale, ageing by year, best signal wins, absence vs zero, the R&D sanity rule; academic adjustment bonuses, penalties and caps. |
+| 9 | **SBIR cleaning** (`tests/test_clean_sbir.py`) | 30 | Raw SBIR/STTR awards to one clean row each: values, research institution, running today, UEI, output file. |
+| 10 | **Form D cleaning** (`tests/test_clean_formd.py`) | 29 | Which filings are kept; one fundraise filed several times; separate fundraises; money raised since the last filing. |
+| 11 | **XBRL cleaning** (`tests/test_clean_xbrl.py`) | 23 | SEC frames to one row per company, concept and period; which tag wins; files and columns. |
+| 12 | **XBRL fetch + combine** (`tests/test_xbrl_pipeline.py`) | 35 | Periods asked for; saved downloads reused; ticker, then Form D CIK; revenue filled from SEC. |
+| 13 | **ClinicalTrials.gov cleaning** (`tests/test_clean_clinicaltrials.py`) | 23 | API pages to one row per trial per company; university partners; status; fields; the download. |
+| 14 | **ClinicalTrials.gov combine** (`tests/test_ctgov_combine.py`) | 12 | Trial columns on the combined file and how a company is found. |
+| 15 | **OpenAlex ties fetch** (`tests/test_fetch_openalex_ties.py`) | 5 | Questions asked per company and grouping of the answers (network replaced). |
+| 16 | **OpenAlex cleaning** (`tests/test_clean_openalex.py`) | 5 | Saved answers to the two clean files. |
+| 17 | **OpenAlex combine** (`tests/test_openalex_combine.py`) | 5 | OpenAlex columns on the combined file. |
+| 18 | **SBIR no-UEI grouping** (`tests/test_sbir_grouping.py`) | 3 | Older awards without a UEI grouped by name and legal form, so different companies sharing a word stay apart. |
+| 19 | **Capital IQ export layout** (`tests/test_capitaliq_layout.py`) | 8 | Columns found by header name in any order; a missing column stops with a readable message. |
+| 20 | **Company profiles (AI)** (`tests/test_company_profile.py`) | 5 | Profiles only where SBIR / trial / OpenAlex text exists, built from the description plus that text, cached. |
+| 21 | **Faculty registration form** (`tests/test_faculty_registration.py`) | 7 | Research fields only (never emails); the labelled profile; sector match; a run by --row. |
+| 22 | **Faculty publications** (`tests/test_publications.py`) | 19 | Weights by age and type; their own shortlist search; top titles in the profile; accents, middle names, special letters, a leading "Md". |
+| 23 | **Grounding (no hallucination)** (`tests/test_grounding.py`) | 5 | Prompts forbid outside knowledge; an invented figure or university sends a justification back; plain data-only fallback. |
+| 24 | **Alignment votes** (`tests/test_alignment_votes.py`) | 5 | Three asks per company, the middle numeric score; NA only when every ask is NA. |
+| 25 | **Verdicts in justifications** (`tests/test_verdicts.py`) | 7 | Exactly one verdict, at the start, the one the score gives - on every tab of a real run. |
+| 26 | **Review fixes** (`tests/test_match_fixes.py`) | 18 | NA partnership counts as neutral; excluded statuses; hospitals and clinics labelled; minimum alignment; separate keyword searches; the R&D sanity rule. |
+| 27 | **QA fixes** (`tests/test_qa_fixes.py`) | 23 | Stricter alignment scale and Mid/Large floor 4; vet makers vs clinics; stub descriptions; trial partners; corporate groups; tab order switch. |
+| 28 | **Batch QA fixes (voice, parents, website, vet)** (`tests/test_batch_fixes.py`) | 16 | No "my work"; one parent written two ways is one group; the no-website note; vet product sellers are companies; same-name records kept apart. |
+| 29 | **Faculty notes (leads, distance, extra text)** (`tests/test_faculty_notes.py`) | 13 | No entry = unchanged output; extra research text; distance plateau; ignored publications; leads scored, shown and searched. |
+| 30 | **Shortlist: companies vs clinics** (`tests/test_shortlist.py`) | 4 | Separate shortlist places for companies and hospitals/clinics; clinics listed only from 4. |
+| 31 | **Download contact (CONTACT_EMAIL)** (`tests/test_contact.py`) | 4 | The contact address comes from .env; no address in the download scripts; the SEC download stops without one. |
+| 32 | **Hidden columns in match workbooks** (`tests/test_hidden_columns.py`) | 5 | D and F–W hidden in the file itself, values kept; other sheets untouched; config choices; a real run. |
+| 33 | **Automatic output QA (match + enrich)** (`tests/test_output_check.py`) | 7 | The end-of-run checks pass on a real run, and 17 + 7 deliberate mistakes are each caught by the right check. |
+| 34 | **Shared companies app (overlap)** (`tests/test_overlap.py`) | 13 | Reading match workbooks; counting a company once per faculty; filters; newest run; Excel download; the page. |
+| 35 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 32 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
+| 36 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
+| 37 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
+| | **Total** | **623** | |
 
 ### 9.2 Automatic checks during every run
 
@@ -707,7 +712,7 @@ listed; (14) verdict; (15) research-fit score; (16) overall score;
 
 ## Appendix A — Every test
 
-Generated by `python run_tests.py --catalogue` - 613 tests in 36 groups.
+Generated by `python run_tests.py --catalogue` - 623 tests in 37 groups.
 
 <details><summary><b>Scoring math</b> - 41 tests (<code>tests/test_scoring.py</code>)</summary>
 
@@ -803,6 +808,21 @@ Generated by `python run_tests.py --catalogue` - 613 tests in 36 groups.
 - `TestSelectCandidates.test_takes_top_n_in_descending_order` - takes top n in descending order
 - `TestSelectCandidates.test_ties_do_not_lose_companies` - ties do not lose companies
 - `TestSelectCandidates.test_zero_means_take_everything` - zero means take everything
+
+</details>
+
+<details><summary><b>Embeddings in SQLite</b> - 10 tests (<code>tests/test_vector_store.py</code>)</summary>
+
+- `TestImport.test_copied_once_only` - copied once only
+- `TestImport.test_copy_is_exact` - copy is exact
+- `TestImport.test_damaged_json` - damaged json
+- `TestImport.test_entries_split_across_pieces` - entries split across pieces
+- `TestImport.test_no_json_no_problem` - no json no problem
+- `TestImport.test_resume_after_interruption` - resume after interruption
+- `TestStore.test_set_get_save` - set get save
+- `TestStore.test_shortlist_identical` - Ranking from stored embeddings = ranking from the original lists.
+- `TestStore.test_two_runs_writing_at_once` - two runs writing at once
+- `TestStore.test_unchanged_value_writes_nothing` - unchanged value writes nothing
 
 </details>
 

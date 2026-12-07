@@ -1,10 +1,12 @@
-"""Persistent JSON caches: geocodes, embeddings, company-level AI scores.
+"""Persistent caches: geocodes, embeddings, company-level AI scores.
 
-Everything lives in data/cache/ as human-readable JSON. Caches make
-datasource refreshes and repeated faculty runs cheap:
+Everything lives in data/cache/. Caches make datasource refreshes and
+repeated faculty runs cheap:
   - geocode.json     keyed by cleaned address string
-  - embeddings.json  keyed by sha256 of the embedded text (so a changed
-                     description automatically re-embeds)
+  - embeddings.db    SQLite (nexus/vector_store.py), keyed by sha256 of the
+                     embedded text (so a changed description automatically
+                     re-embeds). Replaced embeddings.json, which is copied in
+                     once and then kept untouched as a backup
   - company_scores.json  keyed by company name + the text judged; holds
                      faculty-independent partnership scores
   - company_profiles.json  AI-written company profiles, keyed by source text
@@ -17,6 +19,8 @@ import hashlib
 import json
 import re
 from pathlib import Path
+
+from nexus.vector_store import VectorStore
 
 
 def _norm_company(name: str) -> str:
@@ -84,7 +88,10 @@ class JsonCache:
 class Caches:
     def __init__(self, cache_dir: Path):
         self.geocode = JsonCache(cache_dir / "geocode.json")
-        self.embeddings = JsonCache(cache_dir / "embeddings.json")
+        # SQLite: a run reads only the embeddings it needs (embeddings.json
+        # was ~4 GB, read whole every run)
+        self.embeddings = VectorStore(cache_dir / "embeddings.db",
+                                      legacy_json=cache_dir / "embeddings.json")
         self.company_scores = JsonCache(cache_dir / "company_scores.json")
         self.profiles = JsonCache(cache_dir / "company_profiles.json")
         self.alignment = JsonCache(cache_dir / "alignment_scores.json")

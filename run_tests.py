@@ -21,6 +21,7 @@ SUITES = [
     ("Scoring math", "tests.test_scoring"),
     ("Excel read/write", "tests.test_data_io"),
     ("Pre-filter & geocoding", "tests.test_prefilter"),
+    ("Embeddings in SQLite", "tests.test_vector_store"),
     ("Company-name matching", "tests.test_matching"),
     ("Company match rule", "tests.test_company_match_rule"),
     ("Funding join", "tests.test_funding_join"),
