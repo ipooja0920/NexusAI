@@ -441,11 +441,44 @@ NexusAI/                       (project folder; the product is BridgeAI)
 |---|---|---|
 | `input/*` | **You** | Read-only to the programs (except the Faculty Database Flag cell). |
 | `sources/*` | You, or a `fetch_*` script | Downloaded public data. |
-| `cache/*` | The clean steps, geocoding, embeddings and the AI calls | Grows over time (about 1.6 GB, plus the old 3.9 GB `embeddings.json` backup); this is what makes re-runs cheap. Delete a file only to force a rebuild. |
+| `cache/*` | The clean steps, geocoding, embeddings and the AI calls | Grows over time (about 1.6 GB, plus the old 3.9 GB `embeddings.json` backup); this is what makes re-runs cheap. Delete a file only to force a rebuild (§6.2). |
 | `companies_combined.xlsx` | `combine_companies.py` | Rebuilt from the raw export + clean files every run. |
 | `companies_enriched.xlsx` | `enrich_companies.py` | Rebuilt from the combined file every run. `./run_enrich.sh` rebuilds both, so they match the current export; running `enrich_companies.py` alone uses whatever combined file is there. |
 | `datasets/<name>/` | You | Saved company lists; also where faculty-notes leads are looked up. |
 | `output/*.xlsx` | `match_faculty.py` | Never overwritten — each run writes a new timestamped file. |
+
+### 6.2 Caches (`data/cache/`)
+
+Each cache keeps the result of one costly step under the exact input it came
+from. Any company list containing the same input reuses it - an address,
+a description, a faculty profile - and a changed input (an edited
+description, a new research paragraph, a new prompt version) does not match
+and is done again. The address cache holds addresses only: which company is
+at an address comes from the Capital IQ export each time.
+
+| File | Holds | Looked up by | Written by | Size (Dec 2026) |
+|---|---|---|---|---|
+| `embeddings.db` (SQLite) | Embeddings, 1,536 32-bit numbers each | sha256 of the text embedded (company name + profile, or a faculty search text) | enrichment (companies), matching (faculty search texts) | 125,231; 1.0 GB |
+| `geocode.json` | Location and which service found it; failures too, so a bad address is not retried | the cleaned address | enrichment | 103,803; 14 MB |
+| `company_profiles.json` | AI-written company profiles | sha256 of profile version + model + source text | enrichment | 7,685; 9 MB |
+| `alignment_scores.json` | Every research-fit answer (score and reason), one per vote | sha256 of prompt version + model + faculty profile + company + industry + company text (+ vote number) | matching | 59,820; 18 MB |
+| `company_scores.json` | Partnership answers, shared across faculty | company name + a hash of prompt version + company text + university track record | matching | 3,044; 1 MB |
+| `*_clean.csv`, `openalex_*.csv` | Cleaned public data | read whole by `combine_companies.py` | the clean steps | about 470 MB |
+| `embeddings.json` | The old embeddings - a backup, no longer read | - | nothing (copied into `embeddings.db` once) | 3.9 GB |
+| `funding_*.json`, `rd_xbrl.json` | Results of the older scripts | - | not used now | small |
+
+**Saving.** A JSON cache is rewritten whole, and only when something in it
+changed: during a run (research-fit answers every 500, enrichment every
+2,500 companies) and at the end. `embeddings.db` adds rows on each save.
+A failed AI answer is never saved, so it is asked again next run. Ctrl-C
+during matching keeps the answers made so far.
+
+**Starting again.** Changing a prompt version in the code (`ALIGN_VERSION`,
+`PARTNER_VERSION`, `PROFILE_VERSION`) makes every earlier answer for that
+step miss, so all of them are asked - and paid for - again. Deleting a cache
+file makes the next run rebuild it: addresses at about one second each
+(more than a day for all of them), embeddings, profiles and AI answers paid
+again.
 
 ## 7. Known limitations
 
@@ -539,6 +572,11 @@ NexusAI/                       (project folder; the product is BridgeAI)
   company one at a time (a few seconds on a 30,000-company list), so the
   searches take about a minute per run; comparing all companies at once
   would make it a fraction of a second.
+- **Two runs at once.** Embeddings are safe (SQLite adds rows). The JSON
+  caches are not: each run rewrites the whole file when it saves, so the run
+  that saves last drops the other run's new addresses, profiles or AI
+  answers. Nothing is corrupted; the lost answers are asked - and paid for -
+  again next time. Run faculty one after another.
 - **Mac-only helpers.** `run_enrich.sh` and `caffeinate` exist only on Mac /
   Linux; on Windows run `combine_companies.py` then `enrich_companies.py`
   and keep the PC awake through its power settings.
