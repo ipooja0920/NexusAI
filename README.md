@@ -108,7 +108,7 @@ is kept as a backup - see *The data/ folder*.)
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 623 tests
+python run_tests.py                  # 625 tests
 ```
 
 ---
@@ -600,7 +600,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 623 tests, stubbed AI, no network
+python run_tests.py          # 625 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```

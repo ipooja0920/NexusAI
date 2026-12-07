@@ -703,9 +703,11 @@ def lead_sources(cfg) -> list:
 
 
 def resolve_leads(leads, companies, cfg) -> tuple:
-    """-> (companies, {lead: [index]}, {lead: list it came from}). A lead not
-    in this run's list is taken - with its corporate group - from the first
-    lead source that has it, and added to THIS faculty's companies only."""
+    """-> (companies, {lead: [index]}, {lead: list it came from}, {lead:
+    number of related group members}). For a lead not in this run's list,
+    the companies named like it (notes_mod.lead_members - not the rest of
+    its corporate group) are taken from the first lead source that has
+    them, and added to THIS faculty's companies only."""
     groups = build_groups(companies)
     found, came_from, loaded = {}, {}, None
     for lead, _ in leads:
@@ -739,11 +741,13 @@ def resolve_leads(leads, companies, cfg) -> tuple:
 def match_one_faculty(fac: dict, companies, cfg: Settings, caches: Caches, client,
                       full: bool = True, sample: int = 0) -> str:
     """One faculty, ranked separately within each company size tier:
-      Small (under $100m or revenue unknown): the closest `top_n_candidates`
-          small companies by embedding similarity, and - unless --no-full -
-          every small company with a description, as a second tab
+      Small (under $100m or revenue unknown): the shortlist by embedding
+          similarity (prefilter settings); with full=True a second pass over
+          every small company with a description - or, with sample=N, the
+          shortlist + N more - and the Small tab comes from that wider pass
       Mid ($100m-$1bn) and Large ($1bn+): few enough to AI-score them all
-    Each tier gets its own top 40 (partnership) and top 20."""
+    Each pass gives partnership scores to its top funnel.secondary_cutoff
+    companies and providers, and lists its top funnel.final_top_n."""
     # data/input/faculty_notes.yaml: a faculty member with no entry runs
     # exactly as before
     entry = notes_mod.notes_for(
@@ -1195,6 +1199,15 @@ def pick_faculty(args, cfg):
     return [f for f in read_faculty(cfg.faculty_database, cfg.faculty) if f["flag"] == "N"], None
 
 
+def second_pass_wanted(args, cfg) -> bool:
+    """A second Small pass beyond the shortlist: --full or prefilter.full_run
+    (every small company), or --sample N (the shortlist + N, a cost and
+    speed test - it needs no --full). --no-full turns all of them off."""
+    wanted = (args.full or (args.sample or 0) > 0
+              or bool(cfg.prefilter.get("full_run", False)))
+    return wanted and not args.no_full
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Match faculty to companies.")
     ap.add_argument("--faculty", help="Run this faculty (registration form first, "
@@ -1208,7 +1221,7 @@ def main() -> int:
                     help="Only the pre-filter (the default, kept for old commands).")
     ap.add_argument("--sample", type=int, default=0,
                     help="Second pass on the pre-filter + N more companies only, and "
-                         "print what the full pass would take.")
+                         "print what the full pass would take (no --full needed).")
     ap.add_argument("--dry-run", action="store_true",
                     help="Show what would run without any API calls.")
     args = ap.parse_args()
@@ -1230,7 +1243,7 @@ def main() -> int:
     companies = companies_df.where(companies_df.notna(), None).to_dict("records")
     prepare_companies(companies)
     print(f"Company datasource: {len(companies)} companies (enriched)")
-    full = (args.full or bool(cfg.prefilter.get("full_run", False))) and not args.no_full
+    full = second_pass_wanted(args, cfg)
 
     if args.dry_run:
         tiers_cfg = cfg.raw.get("size_tiers") or {"small_below": 100, "large_from": 1000}

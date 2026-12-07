@@ -78,8 +78,8 @@ class JsonCache:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        # indent=1 on a 724MB file costs real time and buys nothing - these
-        # are sha256 keys and float vectors, not something anyone reads.
+        # no indent: these are sha256 keys and cached answers, not something
+        # anyone reads by eye, and indenting would make the files bigger
         tmp.write_text(json.dumps(self._data), encoding="utf-8")
         tmp.replace(self.path)
         self._dirty = False

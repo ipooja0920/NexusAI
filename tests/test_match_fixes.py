@@ -270,3 +270,49 @@ class TestReviewFixes(unittest.TestCase):
                                     ("Best fit", "Better fit", "Good fit", "Fit unclear"))
         finally:
             p.__exit__()
+
+
+class TestSampleRun(unittest.TestCase):
+    """--sample N is a cost / speed test on its own: it once did nothing
+    unless --full was given too, although README and COMMANDS showed it
+    alone."""
+
+    def test_which_options_give_a_second_pass(self):
+        from argparse import Namespace
+        from match_faculty import second_pass_wanted
+
+        def wanted(full=False, sample=0, no_full=False, full_run=False):
+            cfg = Namespace(prefilter={"full_run": full_run})
+            return second_pass_wanted(Namespace(full=full, sample=sample, no_full=no_full), cfg)
+
+        self.assertFalse(wanted())
+        self.assertTrue(wanted(sample=200))                 # on its own
+        self.assertTrue(wanted(full=True))
+        self.assertTrue(wanted(full=True, sample=200))
+        self.assertTrue(wanted(full_run=True))
+        self.assertFalse(wanted(sample=200, no_full=True))  # --no-full wins
+        self.assertFalse(wanted(full=True, no_full=True))
+        self.assertFalse(wanted(full_run=True, no_full=True))
+
+    def test_sample_alone_adds_the_sample_pass(self):
+        install_fake_openai()
+        p = TempProject(config_overrides={"prefilter": {"top_n_candidates": 3,
+                                                        "extra_per_search": 0}})
+        p.__enter__()
+        try:
+            p.seed_geocodes()
+            self.assertEqual(p.run_enrich(), 0)
+            who = ["--faculty", "Ioulia Valla"]
+            self.assertEqual(p.run_match(who), 0)                    # plain run
+            plain = p.outputs()[0]
+            self.assertEqual(p.run_match(who + ["--sample", "1"]), 0)   # no --full
+            sample = next(o for o in p.outputs() if o != plain)
+            plain_tabs = openpyxl.load_workbook(plain).sheetnames
+            sample_tabs = openpyxl.load_workbook(sample).sheetnames
+            self.assertIn("Small - top 50 (pre-filter)", plain_tabs)
+            self.assertIn("Small - top 50 (sample)", sample_tabs)
+            info = {r[0]: r[1] for r in
+                    openpyxl.load_workbook(sample)["Run Info"].iter_rows(values_only=True)}
+            self.assertIn("Small - top 50 (sample)", info["Companies scored per tab"])
+        finally:
+            p.__exit__()

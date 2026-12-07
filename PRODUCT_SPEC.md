@@ -534,7 +534,7 @@ kept, so a re-run repeats little.
 | *(neither)* | Every Faculty Database row with Flag N, one after another. |
 | `--dry-run` | Prints the size tiers and an estimate of the AI calls, then stops: no API call, no key needed. |
 | `--full` | Small companies: a second pass over every small company with a description (hours). |
-| `--sample N` | Only together with `--full` (or `prefilter.full_run: true`): the second pass takes the shortlist plus the next N small companies by profile similarity, and prints the time and tokens per call and an estimate for the full pass. On its own it changes nothing. |
+| `--sample N` | A cost and speed test (no `--full` needed): the second pass takes the shortlist plus the next N small companies by profile similarity, and prints the time and tokens per call and an estimate for the full pass. Until December 2026 it worked only together with `--full`. |
 | `--no-full` | Turns `--full` and `prefilter.full_run` off. |
 
 **D1. Start (`main`).**
@@ -600,9 +600,9 @@ kept, so a re-run repeats little.
    text, so the AI reads it (and it is part of the cache key).
 6. **Small pass.** `score_alignments` on the shortlist, then `run_pass`
    (below).
-7. **Second Small pass**, only with `--full` / `full_run`: every small
-   company with a description, or with `--sample N` the shortlist + N; same
-   steps. The Small tab is built from this wider pass.
+7. **Second Small pass**, only with `--full` / `full_run` (every small
+   company with a description) or `--sample N` (the shortlist + N); same
+   steps; `--no-full` turns it off. The Small tab is built from this wider pass.
 8. **Mid and Large.** Every company in each tier: `score_alignments`, then
    `run_pass` with minimum alignment 4.
 9. **Groups across tiers** (`dedupe_across_tiers`): a group listed in more
@@ -706,7 +706,7 @@ will be asked again next run.
 
 #### F. Tests
 
-`python run_tests.py` - 623 tests on made-up data, the AI stubbed, no
+`python run_tests.py` - 625 tests on made-up data, the AI stubbed, no
 network (`-v` names each test; `--catalogue` prints Appendix A). It is not
 part of a run: it checks the code after a change (§9.1).
 
@@ -1023,7 +1023,7 @@ output.
 ### 9.1 The test suite (run by hand)
 
 ```
-python run_tests.py               # all 623 tests, about a minute
+python run_tests.py               # all 625 tests, about a minute
 python run_tests.py -v            # each test's name
 python run_tests.py --catalogue   # the list in Appendix A
 ```
@@ -1061,7 +1061,7 @@ matches the tests.
 | 23 | **Grounding (no hallucination)** (`tests/test_grounding.py`) | 5 | Prompts forbid outside knowledge; an invented figure or university sends a justification back; plain data-only fallback. |
 | 24 | **Alignment votes** (`tests/test_alignment_votes.py`) | 5 | Three asks per company, the middle numeric score; NA only when every ask is NA. |
 | 25 | **Verdicts in justifications** (`tests/test_verdicts.py`) | 7 | Exactly one verdict, at the start, the one the score gives - on every tab of a real run. |
-| 26 | **Review fixes** (`tests/test_match_fixes.py`) | 18 | NA partnership counts as neutral; excluded statuses; hospitals and clinics labelled; minimum alignment; separate keyword searches; the R&D sanity rule. |
+| 26 | **Review fixes** (`tests/test_match_fixes.py`) | 20 | NA partnership counts as neutral; excluded statuses; hospitals and clinics labelled; minimum alignment; separate keyword searches; the R&D sanity rule; `--sample` works without `--full`. |
 | 27 | **QA fixes** (`tests/test_qa_fixes.py`) | 23 | Stricter alignment scale and Mid/Large floor 4; vet makers vs clinics; stub descriptions; trial partners; corporate groups; tab order switch. |
 | 28 | **Batch QA fixes (voice, parents, website, vet)** (`tests/test_batch_fixes.py`) | 16 | No "my work"; one parent written two ways is one group; the no-website note; vet product sellers are companies; same-name records kept apart. |
 | 29 | **Faculty notes (leads, distance, extra text)** (`tests/test_faculty_notes.py`) | 13 | No entry = unchanged output; extra research text; distance plateau; ignored publications; leads scored, shown and searched. |
@@ -1073,7 +1073,7 @@ matches the tests.
 | 35 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 32 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
 | 36 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
 | 37 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
-| | **Total** | **623** | |
+| | **Total** | **625** | |
 
 ### 9.2 Automatic checks during every run
 
@@ -1121,7 +1121,7 @@ listed; (14) verdict; (15) research-fit score; (16) overall score;
 
 ## Appendix A — Every test
 
-Generated by `python run_tests.py --catalogue` - 623 tests in 37 groups.
+Generated by `python run_tests.py --catalogue` - 625 tests in 37 groups.
 
 <details><summary><b>Scoring math</b> - 41 tests (<code>tests/test_scoring.py</code>)</summary>
 
@@ -1705,7 +1705,7 @@ Generated by `python run_tests.py --catalogue` - 623 tests in 37 groups.
 
 </details>
 
-<details><summary><b>Review fixes</b> - 18 tests (<code>tests/test_match_fixes.py</code>)</summary>
+<details><summary><b>Review fixes</b> - 20 tests (<code>tests/test_match_fixes.py</code>)</summary>
 
 - `TestOrganisation.test_a_dental_supply_distributor_is_a_company` - a dental supply distributor is a company
 - `TestOrganisation.test_animal_hospital_is_a_clinic` - animal hospital is a clinic
@@ -1724,6 +1724,8 @@ Generated by `python run_tests.py --catalogue` - 623 tests in 37 groups.
 - `TestReviewFixes.test_tier_minimums` - tier minimums
 - `TestReviewFixes.test_verdict` - verdict
 - `TestRunPass.test_na_partnership_is_neutral_and_min_alignment` - na partnership is neutral and min alignment
+- `TestSampleRun.test_sample_alone_adds_the_sample_pass` - sample alone adds the sample pass
+- `TestSampleRun.test_which_options_give_a_second_pass` - which options give a second pass
 - `TestTrackRecord.test_text` - text
 
 </details>

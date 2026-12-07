@@ -303,7 +303,8 @@ def main() -> int:
                   f"looked up, {stats.get('embedded', 0):,} embedded so far)")
         if done % 2500 == 0:
             # periodic save so an interrupt loses little. Not every 250 rows:
-            # embeddings.json is several hundred MB and each save rewrites it
+            # geocode.json is rewritten whole on each save (embeddings.db
+            # only adds rows)
             caches.save_all()
 
     inputs = SCORE_INPUTS + ([CT_ACTIVE] if cfg.academic.get("ct_active_penalty") else [])
