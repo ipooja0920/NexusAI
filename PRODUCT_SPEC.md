@@ -360,355 +360,342 @@ every detail field, the Excel download); the result appears only if all pass.
 
 ### 3.10 Execution flow, end to end
 
-Every program in the order it is run: what it reads and writes, what it
-prints, and what happens when something is missing or fails. Function names
-are given so each step can be checked in the code. Nothing starts by itself:
-each step is a command typed in Terminal in the project folder.
+The whole of BridgeAI as one tree, in the order things run: each branch is a
+program or a step, and the branches under it are what it does, reads,
+writes and prints, and what happens when something is missing or fails.
+"->" means "leads to" or "is written to". Function names are given so each
+step can be checked in the code.
 
 ```
-once              A  setup: venv, requirements.txt, keys in .env
-when refreshed    B  public sources: download or fetch_*.py -> clean_*.py -> data/cache/
-per company list  C  companies_raw.xlsx -> check_export.py -> fetch_openalex_ties.py
-                     -> clean_openalex.py -> ./run_enrich.sh
-                        (= combine_companies.py -> enrich_companies.py)
-                     -> data/companies_enriched.xlsx
-per faculty       D  match_faculty.py -> data/output/<Name> Match <date_time>.xlsx
-                     (+ automatic QA)
-any time          E  python -m streamlit run app.py   (reads match workbooks only)
-                  F  python run_tests.py              (made-up data; no AI, no network)
+BridgeAI - every step is a command typed in Terminal, in the project folder
+├── A. One-time setup
+│   ├── python3 -m venv venv, activate it, pip install -r requirements.txt (Python 3.10+)
+│   ├── cp .env.example .env, then add the keys; the pipeline programs read config.yaml and
+│   │   │   .env when they start (nexus/settings.py); the download scripts read CONTACT_EMAIL
+│   │   │   through nexus/contact.py
+│   │   ├── OPENAI_API_KEY - enrich_companies.py (profiles, embeddings) and match_faculty.py
+│   │   │   ├── missing -> the program stops: "OPENAI_API_KEY is not set"
+│   │   │   └── enrichment runs without it only with --skip-embeddings (then no profiles or
+│   │   │       embeddings are made); matching only with --dry-run
+│   │   ├── OPENALEX_API_KEY - fetch_openalex_ties.py; fetch_openalex.py when set
+│   │   │   └── missing -> fetch_openalex_ties.py says OpenAlex requires one and exits;
+│   │   │       fetch_openalex.py runs keyless ($0.10 a day)
+│   │   └── CONTACT_EMAIL - fetch_sec_xbrl.py (SEC requires it); sent to OpenAlex and
+│   │       │   ClinicalTrials.gov when set
+│   │       └── missing -> fetch_sec_xbrl.py prints "CONTACT_EMAIL is not set" and exits; the
+│   │           others run without it
+│   └── optional: python run_tests.py checks the install (F)
+├── B. Public sources - only when a source is refreshed; any order; matching to Capital IQ
+│   │   happens only at combine (C4a); a clean file that does not exist leaves that source's
+│   │   columns blank
+│   ├── SEC Form D
+│   │   ├── get: each quarter's .zip, downloaded by hand from SEC -> data/sources/formd/
+│   │   ├── clean: clean_formd.py (reads the quarters through enrich_funding.py)
+│   │   └── -> data/cache/formd_clean.csv
+│   ├── SBIR / STTR
+│   │   ├── get: award_data.csv, downloaded by hand from sbir.gov -> data/sources/sbir/
+│   │   ├── clean: clean_sbir.py - "active" means the contract end date is today or later, so
+│   │   │   re-clean when the file is refreshed
+│   │   └── -> data/cache/sbir_clean.csv
+│   ├── SEC XBRL
+│   │   ├── get: fetch_sec_xbrl.py -> data/sources/xbrl/
+│   │   ├── clean: clean_xbrl.py
+│   │   └── -> data/cache/xbrl_clean.csv
+│   ├── ClinicalTrials.gov
+│   │   ├── get: fetch_clinicaltrials.py (no key; --test fetches 3 trials) ->
+│   │   │   data/sources/clinicaltrials/page_*.json.gz
+│   │   ├── clean: clean_clinicaltrials.py
+│   │   └── -> data/cache/ctgov_clean.csv
+│   └── OpenAlex
+│       ├── get: fetch_openalex.py -> openalex_raw_institutions.json,
+│       │   openalex_raw_funders.json and openalex_us.xlsx in data/sources/openalex/ (already
+│       │   there; needed before C3)
+│       ├── clean: clean_openalex.py, after C3
+│       └── -> data/cache/openalex_companies.csv (openalex_ties.csv is written too, for
+│           checking; no program reads it)
+├── C. Once per company list
+│   ├── C1. Export the Capital IQ screen as a real .xlsx -> data/input/companies_raw.xlsx
+│   │   (header row 8, data from row 9: config.yaml, capitaliq); one list is active at a time;
+│   │   saved lists are kept in data/datasets/<name>/
+│   ├── C2. python check_export.py (an optional path argument checks another file) - writes
+│   │   │   nothing
+│   │   ├── reads the export and leaves out the "Data provided by" row
+│   │   ├── prints the number of companies and the column found for each data item (or
+│   │   │   MISSING)
+│   │   ├── then PROBLEM lines (a needed column missing), WARNING lines (a key column mostly
+│   │   │   empty) or OK
+│   │   └── exit code 1 on a problem
+│   ├── C3. OpenAlex ties
+│   │   ├── python fetch_openalex_ties.py
+│   │   │   ├── reads the two raw OpenAlex files and companies_raw.xlsx
+│   │   │   ├── picks the OpenAlex US companies whose name or website could be one of ours
+│   │   │   ├── count-only questions per company and role (funded, co-authored): the
+│   │   │   │   universities before and since the recent cut-off, and the papers per year;
+│   │   │   │   plus one institution-type lookup per 100 institutions
+│   │   │   ├── prints how many companies and questions there are, how many are already saved,
+│   │   │   │   and the cost of the rest
+│   │   │   └── each answer is saved in data/sources/openalex/ties/ as it arrives and is not
+│   │   │       asked again; when the day's allowance runs out the run stops and the next run
+│   │   │       carries on
+│   │   └── python clean_openalex.py -> openalex_companies.csv and openalex_ties.csv
+│   └── C4. ./run_enrich.sh (Mac/Linux; on Windows run python combine_companies.py, then
+│       │   python enrich_companies.py)
+│       ├── --watch, --status and --stop act on a job already running, then exit
+│       ├── refuses to start while a job is running (logs/enrich.pid)
+│       ├── Python: venv/bin/python, else .venv/bin/python, else python3 / python; stops if it
+│       │   cannot import pandas and openpyxl
+│       ├── C4a. combine_companies.py - in the foreground, output to logs/combine_last.log; if
+│       │   │   it fails the script stops and names the log, otherwise it prints the summary's
+│       │   │   "written" and "matched" lines. Capital IQ + sources ->
+│       │   │   data/companies_combined.xlsx; no scores
+│       │   ├── 1. read_raw - every column of the export read as text
+│       │   │   ├── check_or_exit: a needed column not found -> stops with the data items to
+│       │   │   │   re-export
+│       │   │   ├── fill_warnings: prints WARNING lines
+│       │   │   └── rows with no name and the "Data provided by" row dropped
+│       │   ├── 2. drop_duplicate_companies - a repeated row is dropped only when it is known
+│       │   │   to be the same company (§3.2)
+│       │   ├── 3. SBIR (sbir_clean.csv) - summarised per SBIR company; matched by name, name
+│       │   │   │   + website, name + address or website (§5)
+│       │   │   ├── unmatched -> sbir_awarded = No
+│       │   │   └── ambiguous or unconfirmed -> recorded as such, award columns left blank
+│       │   ├── 4. Form D (formd_clean.csv) - recent money counted from
+│       │   │   combine.formd_recent_from (2025-01-01); matched by name or name + address;
+│       │   │   unmatched -> formd_raised = No
+│       │   ├── 5. SEC XBRL (xbrl_clean.csv) - matched by ticker, or by the CIK of the matched
+│       │   │   Form D filer; its revenue is held back for step 9
+│       │   ├── 6. ClinicalTrials.gov (ctgov_clean.csv) - by name only (trial records have no
+│       │   │   website or address)
+│       │   ├── 7. OpenAlex (openalex_companies.csv) - by name, name + website, or website
+│       │   │   alone when no other Capital IQ row has the same website
+│       │   ├── 8. source columns added beside the unchanged Capital IQ columns
+│       │   ├── 9. revenue filled from SEC and employees from SBIR, only where Capital IQ has
+│       │   │   none (revenue_source, employees_source; §3.2)
+│       │   ├── 10. written to data/companies_combined.xlsx (sheet Companies); match and
+│       │   │   fill-in counts printed
+│       │   └── a missing clean file -> "... not found - run '...'; ... columns left blank";
+│       │       the run goes on
+│       ├── C4b. enrich_companies.py - in the background with nohup (other arguments such as
+│       │   │   --skip-geocode are passed on; log logs/enrich_<date_time>.log); caffeinate -i
+│       │   │   -w <PID> keeps the Mac awake until it ends (a note if there is no caffeinate).
+│       │   │   Combined file -> data/companies_enriched.xlsx
+│       │   ├── 1. options --skip-geocode, --skip-embeddings, --skip-profiles (testing); the
+│       │   │   caches are opened (§6.2)
+│       │   ├── 2. the combined file is read (missing -> stops: "Run 'python
+│       │   │   combine_companies.py' first"); the export's columns checked again (Capital
+│       │   │   IQ's header names read from companies_raw.xlsx)
+│       │   ├── 3. profiles - every company with SBIR, ClinicalTrials.gov or OpenAlex text
+│       │   │   ├── AI profile (openai.profile_model, else scoring_model) from its description
+│       │   │   │   and that text
+│       │   │   ├── cached ones reused; the rest written 16 at a time; [profiles] N/M written
+│       │   │   │   every 100; saved every 500
+│       │   │   └── cannot be written -> keeps its description and research focus
+│       │   ├── 4. each company, in order
+│       │   │   ├── "Offices" block (the headquarters block when there are several) cleaned
+│       │   │   │   and geocoded: cache, else Nominatim, else ArcGIS; a failure is cached too;
+│       │   │   │   then the miles to Storrs
+│       │   │   ├── employees and revenue read as numbers; research focus from OpenAlex
+│       │   │   │   topics, trial conditions and SBIR titles
+│       │   │   ├── organisation type (name and description); parent company (description)
+│       │   │   ├── distance, employee and revenue scores; funding score and academic
+│       │   │   │   adjustment, each with its reason
+│       │   │   ├── company profile: the AI profile, else the description (with the research
+│       │   │   │   focus when there is one)
+│       │   │   ├── embedding of "name. profile": cache, else OpenAI text-embedding-3-small
+│       │   │   │   (text cut at 8,000 characters)
+│       │   │   └── progress line with a time estimate every 100 companies; caches saved every
+│       │   │       2,500
+│       │   ├── 5. data/companies_enriched.xlsx written whole (sheet Companies); caches saved;
+│       │   │   geocoding, embedding, funding and academic counts printed
+│       │   ├── 6. automatic QA, 8 checks (§9.2): "[QA] enriched file: passed 8/8 checks" or
+│       │   │   FAILED with the failing checks; it reports, the file is kept either way
+│       │   ├── 7. "Done in N s." - the line run_enrich.sh looks for
+│       │   └── an unhandled error (for example an embedding call that keeps failing) -> stops
+│       │       before a new enriched file is written; geocodes and embeddings saved up to the
+│       │       last 2,500-company save, and the profiles, are kept, so a re-run repeats
+│       │       little
+│       └── watching - unless --no-watch the log is shown live; Ctrl-C stops only the
+│           watching; at the end "Finished. Done in ...", or that the job ended without "Done"
+├── D. Per faculty member: caffeinate -i python match_faculty.py --faculty "First Last"
+│   ├── options
+│   │   ├── --faculty "Name" - registration form first, then the Faculty Database (name rules
+│   │   │   §3.1); a first + last name that fits two people stops with "use --row N"
+│   │   ├── --row N - that row of the registration form (header = row 1)
+│   │   ├── neither - every Faculty Database row with Flag N, one after another
+│   │   ├── --dry-run - prints the size tiers and an estimate of the AI calls, then stops: no
+│   │   │   API call, no key needed
+│   │   ├── --full - Small: a second pass over every small company with a description (hours)
+│   │   ├── --sample N - a cost and speed test (no --full needed): the second pass takes the
+│   │   │   shortlist plus the next N small companies by profile similarity, and prints the
+│   │   │   time and tokens per call and an estimate for the full pass
+│   │   └── --no-full - turns --full, --sample and prefilter.full_run off
+│   ├── D1. main
+│   │   ├── 1. Settings(); Caches(data/cache) opens embeddings.db (once only, copies
+│   │   │   embeddings.json into it: "[cache] moving ...")
+│   │   ├── 2. prints "=== BridgeAI Stage 1: Faculty Matching ==="
+│   │   ├── 3. pick_faculty
+│   │   │   ├── no match -> ERROR: with the names available; exit code 1
+│   │   │   ├── no Flag N rows -> "Nothing to do"; exit code 0
+│   │   │   └── otherwise -> "Faculty to process: ..."
+│   │   ├── 4. data/companies_enriched.xlsx read (missing -> stops); prepare_companies
+│   │   │   recomputes organisation type, parent company and the clinical-trial university
+│   │   │   partners; prints "Company datasource: N companies (enriched)"
+│   │   ├── 5. --dry-run prints its estimate and stops here
+│   │   ├── 6. OPENAI_API_KEY required; one OpenAI client for the run
+│   │   ├── 7. each faculty member in turn -> D2; a Faculty Database member who is done gets
+│   │   │   Flag Y ("[flag] ... -> Y"); registration-form runs set no flag
+│   │   └── 8. caches saved; "Completed N/M faculty in S s." and the output folder; exit code
+│   │       0 when every member was done, else 1
+│   ├── D2. match_one_faculty - one member, in this order
+│   │   ├── 1. faculty notes - faculty_notes.yaml loaded (a mistake in it is an error for this
+│   │   │   │   member, D3); their entry found by name
+│   │   │   ├── resolve_leads: each lead looked up in the list; for a lead not in it, the
+│   │   │   │   companies named like it are taken from the first faculty_notes.lead_sources
+│   │   │   │   list that has them, for this member's run only
+│   │   │   ├── distance_full_score_miles -> every distance score recomputed with the plateau
+│   │   │   └── every lead -> distance score 1.0
+│   │   ├── 2. profile
+│   │   │   ├── registration-form answers (research_profile), or for the Faculty Database the
+│   │   │   │   research text, department and industry areas; plus extra_research
+│   │   │   ├── publications: every CSV in data/input/publications/ that lists the member,
+│   │   │   │   weighted by age and type; titles with an ignore_publications word dropped
+│   │   │   │   ("[faculty notes] N publications left out"); the 12 highest-weighted titles
+│   │   │   │   added to the profile the AI reads
+│   │   │   └── prints the member, department, number of publications and the start of the
+│   │   │       profile
+│   │   ├── 3. companies for this member
+│   │   │   ├── text = its profile (company_text); sector match against the member's primary
+│   │   │   │   and secondary sectors; size tier from revenue
+│   │   │   ├── status Acquired, Out of Business or Liquidating -> out of every tier
+│   │   │   │   ("[status] N companies left out")
+│   │   │   └── prints "[size] Small: ..., Mid: ..., Large: ..."; corporate groups built
+│   │   ├── 4. shortlist - Small only, when there are more than 300 small companies (300 or
+│   │   │   │   fewer -> all are scored)
+│   │   │   ├── every company's embedding read from embeddings.db ("[prefilter] WARNING" when
+│   │   │   │   some are missing; they rank last)
+│   │   │   ├── searches - each ranks the small companies with a description by cosine
+│   │   │   │   │   similarity (a search text is embedded and cached; a lead search uses the
+│   │   │   │   │   lead's stored embedding)
+│   │   │   │   ├── the profile (without publications)
+│   │   │   │   ├── registration-form faculty: each of the first 8 keywords, and the
+│   │   │   │   │   industry-interests note
+│   │   │   │   ├── the extra_research text ("researcher's notes")
+│   │   │   │   ├── each lead's description ("like lead: ...")
+│   │   │   │   └── the publication titles - a company counts its best weighted match with any
+│   │   │   │       one title
+│   │   │   ├── shortlist(): the profile search's top 300 companies + up to 30 new from each
+│   │   │   │   other search; separately 100 + 10 per search for hospitals and clinics
+│   │   │   └── prints "[prefilter] N small companies -> M candidates", with how many each
+│   │   │       search brought in
+│   │   ├── 5. lead notes - the researcher's note on a lead added to that company's text (the
+│   │   │   AI reads it; part of the cache key)
+│   │   ├── 6. Small pass - the shortlist
+│   │   │   ├── score_alignments
+│   │   │   │   ├── no text -> NA ("No company description available - not scored"), no AI
+│   │   │   │   │   call
+│   │   │   │   ├── three answers per company, each cached under its own key (profile,
+│   │   │   │   │   company, industry, text, vote number)
+│   │   │   │   ├── missing ones asked 16 at a time (openai.concurrency); up to 3 tries each
+│   │   │   │   │   plus up to 8 waits when OpenAI says "slow down"
+│   │   │   │   ├── prints "[alignment] N answers to get (3 per company, M from cache)" and
+│   │   │   │   │   progress; saved every 500 answers and at the end
+│   │   │   │   ├── the middle numeric answer counts; NA only when all three are NA
+│   │   │   │   └── an NA answer is not saved; "[alignment] N got no usable answer" = asked
+│   │   │   │       again next run
+│   │   │   └── run_pass
+│   │   │       ├── 1. alignment normalised 0-1 (min-max across the pass's companies)
+│   │   │       ├── 2. preliminary score = (0.25 distance + 0.05 employees + 0.15 revenue +
+│   │   │       │   0.30 alignment) / 0.75
+│   │   │       ├── 3. eligible: numeric alignment at or above the tier minimum (Small 0, Mid
+│   │   │       │   4, Large 4); hospitals and clinics 4 or more in every tier; NA never
+│   │   │       ├── 4. partnership_scores - the top 100 eligible companies and the top 100
+│   │   │       │   │   eligible hospitals/clinics by preliminary score
+│   │   │       │   ├── cache (per company and text, shared across faculty), else asked 16 at
+│   │   │       │   │   a time
+│   │   │       │   ├── every answer, NA included, is saved
+│   │   │       │   └── prints "[partnership] top N: X from cache, Y new"
+│   │   │       ├── 5. overall score (§4): partnership normalised across those (NA = 0.5) +
+│   │   │       │   academic adjustment, kept within 0-1; funding score as it is
+│   │   │       └── 6. sorted by overall score (verdict first with tab_order: verdict_first);
+│   │   │           pick_listed takes the first 50 companies and, separately, the first 50
+│   │   │           providers, one per corporate group
+│   │   ├── 7. second Small pass - only with --full / full_run (every small company with a
+│   │   │   description) or --sample N (the shortlist + N); score_alignments + run_pass as in
+│   │   │   6; the Small tab is built from this wider pass
+│   │   ├── 8. Mid and Large - every company in each tier: score_alignments + run_pass as in
+│   │   │   6, minimum alignment 4
+│   │   ├── 9. dedupe_across_tiers - a group listed in more than one size tab keeps the member
+│   │   │   with the higher alignment (a tie goes to the larger tier); the other tab moves up
+│   │   │   its next company
+│   │   ├── 10. Hospitals & Clinics - the providers listed by each tier's pass put in one
+│   │   │   order; top 50 taken, one per group; providers left out get no justification
+│   │   ├── 11. leads, if any - "[faculty notes] scoring N lead companies"; every lead, listed
+│   │   │   or not, gets alignment and partnership (cache or AI), funding score and academic
+│   │   │   adjustment
+│   │   ├── 12. justifications - "[justification] writing N ..."
+│   │   │   ├── every listed company and every lead, 16 at a time; not cached, written fresh
+│   │   │   │   each run
+│   │   │   ├── checked; if needed rewritten once or replaced by a data-only one (§3.3)
+│   │   │   └── starts with the verdict; no website -> the "check it still operates" note
+│   │   ├── 13. sheets, in this order
+│   │   │   ├── Researcher's leads (when there are leads; by alignment, then name)
+│   │   │   ├── Small, Mid and Large tabs - top 50 each, in tab order (a tier with no
+│   │   │   │   companies has no tab)
+│   │   │   ├── Hospitals & Clinics - top 50
+│   │   │   ├── All Companies - every company, by tier and rank, with Stage, In Pre-filter,
+│   │   │   │   Found By and Preliminary Score
+│   │   │   └── Run Info
+│   │   ├── 14. write data/output/<Name> Match <YYYYMMDD_HHMMSS>.xlsx - a new file every run;
+│   │   │   output.hidden_columns hidden on every sheet except All Companies and Run Info;
+│   │   │   caches saved
+│   │   ├── 15. automatic QA, 24 checks (§9.2) - "[QA] <Name> match workbook: passed 24/24
+│   │   │   checks" or FAILED with the failing checks; added to Run Info as "Output QA"; it
+│   │   │   reports, the workbook is kept either way
+│   │   └── 16. prints "[usage]" (AI calls, tokens in and out, seconds) and "[output]" with
+│   │       the file's path
+│   ├── D3. stopping and failures
+│   │   ├── a scoring or justification call keeps failing -> not an error: alignment or
+│   │   │   partnership becomes NA, a justification the data-only one; the run goes on
+│   │   ├── Ctrl-C -> queued AI calls dropped, answers so far saved; "Interrupted. Scores so
+│   │   │   far are cached - re-run to resume."; exit code 130; no workbook for that member
+│   │   ├── any other error for one member (for example a mistake in faculty_notes.yaml, or an
+│   │   │   embedding call that keeps failing) -> "[ERROR] <name>: <message>"; caches saved; a
+│   │   │   Faculty Database member keeps Flag N ("will retry on next run"); the next member
+│   │   │   is run; exit code 1 at the end
+│   │   ├── an error inside the automatic QA -> an error for that member (above), although the
+│   │   │   workbook was already written
+│   │   ├── no enriched file, or the faculty member not found -> stops before any AI call
+│   │   └── two runs at once -> not prevented; one run's new JSON-cache answers can be lost
+│   │       (§7)
+│   └── D4. what a match run touches
+│       ├── reads: config.yaml, .env, companies_enriched.xlsx, the registration form and/or
+│       │   the Faculty Database, data/input/publications/*.csv, faculty_notes.yaml, the
+│       │   lead_sources lists (only for a lead not in the list)
+│       ├── writes: the new workbook; the Flag cell of the Faculty Database (Faculty Database
+│       │   runs only)
+│       ├── caches: embeddings.db, alignment_scores.json, company_scores.json - looked up, and
+│       │   new search texts and answers added
+│       └── network: OpenAI only - embeddings of search texts not yet cached; alignment,
+│           partnership and justification calls
+├── E. Shared companies app: python -m streamlit run app.py - writes no files
+│   ├── 1. opens on localhost; workbooks from "Upload files" or "Use the ones in data/output"
+│   │   (every * Match *.xlsx there, Excel's ~$ lock files skipped)
+│   ├── 2. read_match_workbook on each; not a match workbook -> a warning; only the newest run
+│   │   per faculty member (Run Info's run date) kept, older ones listed as set aside
+│   ├── 3. sidebar filters: faculty, "Shared by at least" (2 or more), verdicts that count,
+│   │   lists that count, company search
+│   ├── 4. fewer than two faculty members -> a message and nothing else
+│   ├── 5. shared_companies builds the table; overlap_check.verify re-reads the workbooks with
+│   │   │   its own rules and runs 18 checks
+│   │   ├── any failure -> "QA failed", the failing checks, no result
+│   │   └── all pass -> "QA passed: N/N checks"
+│   └── 6. search filter applied; counts (faculty compared, shared companies, shared by 3 or
+│       more); the table; Excel and CSV downloads (through the browser); per company each
+│       faculty member's verdict, list, scores and justification
+└── F. Tests: python run_tests.py - 625 tests on made-up data, the AI stubbed, no network (-v
+    names each test; --catalogue prints Appendix A); not part of a run, it checks the code
+    after a change (§9.1)
 ```
-
-#### A. One-time setup
-
-1. `python3 -m venv venv`, activate it, `pip install -r requirements.txt`
-   (Python 3.10+).
-2. `cp .env.example .env`, then add the keys below. The pipeline programs
-   read `config.yaml` and `.env` when they start (`nexus/settings.py`); the
-   download scripts read `CONTACT_EMAIL` through `nexus/contact.py`.
-3. Optional: `python run_tests.py` checks the install (F).
-
-| Key in `.env` | Used by | If it is missing |
-|---|---|---|
-| `OPENAI_API_KEY` | `enrich_companies.py` (profiles, embeddings), `match_faculty.py` | The program stops: "OPENAI_API_KEY is not set". Enrichment runs without it only with `--skip-embeddings` (then no profiles or embeddings are made); matching only with `--dry-run`. |
-| `OPENALEX_API_KEY` | `fetch_openalex_ties.py`; `fetch_openalex.py` when set | `fetch_openalex_ties.py` says OpenAlex requires one and exits; `fetch_openalex.py` runs keyless ($0.10 a day). |
-| `CONTACT_EMAIL` | `fetch_sec_xbrl.py` (SEC requires it); sent to OpenAlex and ClinicalTrials.gov when set | `fetch_sec_xbrl.py` prints "CONTACT_EMAIL is not set" and exits; the others run without it. |
-
-#### B. Public sources (only when a source is refreshed)
-
-Each source is downloaded and cleaned on its own; matching to the Capital IQ
-companies happens only in `combine_companies.py` (C4a). The order does not
-matter: a clean file that does not exist leaves that source's columns blank.
-
-| Source | Get it | Clean it | File read at combine |
-|---|---|---|---|
-| SEC Form D | Download each quarter's .zip by hand from SEC into `data/sources/formd/` | `clean_formd.py` (reads the quarters through `enrich_funding.py`) | `data/cache/formd_clean.csv` |
-| SBIR / STTR | Download `award_data.csv` by hand from sbir.gov into `data/sources/sbir/` | `clean_sbir.py` - "active" means the contract end date is today or later, so re-clean when the file is refreshed | `data/cache/sbir_clean.csv` |
-| SEC XBRL | `fetch_sec_xbrl.py` → `data/sources/xbrl/` | `clean_xbrl.py` | `data/cache/xbrl_clean.csv` |
-| ClinicalTrials.gov | `fetch_clinicaltrials.py` (no key; `--test` fetches 3 trials) → `data/sources/clinicaltrials/page_*.json.gz` | `clean_clinicaltrials.py` | `data/cache/ctgov_clean.csv` |
-| OpenAlex | `fetch_openalex.py` → `openalex_raw_institutions.json`, `openalex_raw_funders.json` and `openalex_us.xlsx` in `data/sources/openalex/` (already there; needed before C3) | `clean_openalex.py`, after C3 | `data/cache/openalex_companies.csv` (`openalex_ties.csv` is written too, for checking; no program reads it) |
-
-#### C. Once per company list
-
-**C1. Export.** The Capital IQ screen is exported and saved as a real
-`.xlsx` at `data/input/companies_raw.xlsx` (header row 8, data from row 9:
-`config.yaml`, `capitaliq`). One list is active at a time; saved lists are
-kept in `data/datasets/<name>/`.
-
-**C2. `python check_export.py`** (an optional path argument checks another
-file). Reads the export, leaves out the "Data provided by" row, prints the
-number of companies and the column found for each data item (or MISSING),
-then `PROBLEM` lines (a needed column missing), `WARNING` lines (a key column
-mostly empty) or `OK`. Exit code 1 on a problem. Writes nothing.
-
-**C3. OpenAlex ties.** `python fetch_openalex_ties.py` reads the two raw
-OpenAlex files and `companies_raw.xlsx`, picks the OpenAlex US companies
-whose name or website could be one of ours, and asks count-only questions:
-per company and role (funded, co-authored) the universities before and since
-the recent cut-off and the papers per year, plus one institution-type lookup
-per 100 institutions. It prints how many companies and questions there are,
-how many are already saved, and the cost of the rest. Each answer is saved
-in `data/sources/openalex/ties/` as it arrives and is not asked again; when
-the day's allowance runs out the run stops and the next run carries on. Then
-`python clean_openalex.py` writes `openalex_companies.csv` and
-`openalex_ties.csv`.
-
-**C4. `./run_enrich.sh`** (Mac/Linux; on Windows run
-`python combine_companies.py`, then `python enrich_companies.py`):
-
-1. `--watch`, `--status` and `--stop` act on a job already running, then exit.
-2. It refuses to start while a job is running (`logs/enrich.pid`).
-3. Python is taken from `venv/bin/python`, else `.venv/bin/python`, else
-   `python3` / `python`; it stops if that Python cannot import pandas and
-   openpyxl.
-4. `combine_companies.py` runs in the foreground, its output going to
-   `logs/combine_last.log`. If it fails, the script stops and names the log;
-   otherwise it prints the combine summary's "written" and "matched" lines.
-5. `enrich_companies.py` starts in the background with `nohup` (other
-   arguments, such as `--skip-geocode`, are passed on; log
-   `logs/enrich_<date_time>.log`), and `caffeinate -i -w <PID>` keeps the Mac
-   awake until it ends (a note is printed when there is no `caffeinate`).
-6. Unless `--no-watch` is given, the log is shown live; Ctrl-C stops only the
-   watching. At the end: "Finished. Done in …", or that the job ended without
-   "Done".
-
-**C4a. `combine_companies.py`**: Capital IQ + sources →
-`data/companies_combined.xlsx`. It computes no scores.
-
-1. `read_raw` reads every column of the export as text. `check_or_exit`
-   stops with the data items to re-export when a needed column is not found;
-   `fill_warnings` prints `WARNING` lines. Rows with no name and the "Data
-   provided by" row are dropped.
-2. `drop_duplicate_companies`: a repeated row is dropped only when it is
-   known to be the same company (§3.2).
-3. SBIR (`sbir_clean.csv`), summarised per SBIR company and matched by name,
-   name + website, name + address or website (§5). An unmatched company gets
-   `sbir_awarded = No`; an ambiguous or unconfirmed match is recorded as such,
-   with the award columns left blank.
-4. Form D (`formd_clean.csv`), with recent money counted from
-   `combine.formd_recent_from` (2025-01-01); matched by name or name +
-   address; an unmatched company gets `formd_raised = No`.
-5. SEC XBRL (`xbrl_clean.csv`), matched by ticker or by the CIK of the
-   matched Form D filer. Its revenue is held back for step 9.
-6. ClinicalTrials.gov (`ctgov_clean.csv`), by name only (trial records have
-   no website or address).
-7. OpenAlex (`openalex_companies.csv`), by name, name + website, or website
-   alone when no other Capital IQ row has the same website.
-8. The source columns are added beside the unchanged Capital IQ columns.
-9. Revenue is filled from SEC and employees from SBIR, only where Capital IQ
-   has none (`revenue_source`, `employees_source`; §3.2).
-10. Written to `data/companies_combined.xlsx` (sheet Companies), then the
-    match and fill-in counts are printed. A missing clean file prints
-    "… not found - run '…'; … columns left blank" and the run goes on.
-
-**C4b. `enrich_companies.py`**: combined file →
-`data/companies_enriched.xlsx`.
-
-1. Options `--skip-geocode`, `--skip-embeddings`, `--skip-profiles` (for
-   testing). The caches are opened (§6.2).
-2. The combined file is read; if it is missing the run stops with "Run
-   'python combine_companies.py' first". The export's columns are checked
-   again (Capital IQ's header names are read from `companies_raw.xlsx`).
-3. **Profiles.** For every company with SBIR, ClinicalTrials.gov or OpenAlex
-   text, an AI profile (model `openai.profile_model`, else `scoring_model`)
-   from its description and that text: cached ones are reused, the rest
-   written 16 at a time, with `[profiles] N/M written` every 100 and a save
-   every 500. A company whose profile cannot be written keeps its
-   description and research focus.
-4. **Each company, in order:**
-   - the "Offices" block (the headquarters block when there are several) is
-     cleaned and geocoded: cache, else Nominatim, else ArcGIS; a failure is
-     cached too. Then the miles to Storrs.
-   - employees and revenue read as numbers; a research focus from OpenAlex
-     topics, trial conditions and SBIR titles;
-   - organisation type (from the name and description) and parent company
-     (from the description);
-   - distance, employee and revenue scores; funding score and academic
-     adjustment, each with its reason;
-   - company profile: the AI profile, else the description (with the
-     research focus when there is one);
-   - embedding of "name. profile" (cache, else OpenAI
-     `text-embedding-3-small`; the text is cut at 8,000 characters);
-   - a progress line with a time estimate every 100 companies; the caches
-     saved every 2,500.
-5. `data/companies_enriched.xlsx` is written whole (sheet Companies) and the
-   caches saved; geocoding, embedding, funding and academic counts are
-   printed.
-6. Automatic QA (8 checks, §9.2): `[QA] enriched file: passed 8/8 checks`,
-   or FAILED with the failing checks. It reports; the file is kept either
-   way.
-7. "Done in N s." - the line `run_enrich.sh` looks for.
-
-An error that is not handled (for example an embedding call that keeps
-failing) stops the run before a new enriched file is written; the geocodes and
-embeddings saved up to the last 2,500-company save, and the profiles, are
-kept, so a re-run repeats little.
-
-#### D. Per faculty member: `match_faculty.py`
-
-`caffeinate -i python match_faculty.py --faculty "First Last"`
-
-| Option | Effect |
-|---|---|
-| `--faculty "Name"` | Looked up on the registration form first, then in the Faculty Database (name rules in §3.1). A first + last name that fits two people stops with "use --row N". |
-| `--row N` | That row of the registration form (header = row 1). |
-| *(neither)* | Every Faculty Database row with Flag N, one after another. |
-| `--dry-run` | Prints the size tiers and an estimate of the AI calls, then stops: no API call, no key needed. |
-| `--full` | Small companies: a second pass over every small company with a description (hours). |
-| `--sample N` | A cost and speed test (no `--full` needed): the second pass takes the shortlist plus the next N small companies by profile similarity, and prints the time and tokens per call and an estimate for the full pass. Until December 2026 it worked only together with `--full`. |
-| `--no-full` | Turns `--full` and `prefilter.full_run` off. |
-
-**D1. Start (`main`).**
-
-1. `Settings()`; `Caches(data/cache)` opens `embeddings.db` (and, once only,
-   copies `embeddings.json` into it, printing "[cache] moving …").
-2. Prints "=== BridgeAI Stage 1: Faculty Matching ===".
-3. `pick_faculty`. No match: `ERROR:` with the names available, exit code 1.
-   No Flag N rows: "Nothing to do", exit code 0. Otherwise "Faculty to
-   process: …".
-4. `data/companies_enriched.xlsx` is read (the run stops if it is missing).
-   `prepare_companies` recomputes organisation type, parent company and the
-   clinical-trial university partners from the current rules. Prints
-   "Company datasource: N companies (enriched)".
-5. `--dry-run` prints its estimate and stops here.
-6. `OPENAI_API_KEY` is required; one OpenAI client serves the run.
-7. Each faculty member in turn (D2). When a Faculty Database member is done,
-   their Flag is set to Y (`[flag] … -> Y`); registration-form runs set no
-   flag.
-8. Caches saved; "Completed N/M faculty in S s." and the output folder;
-   exit code 0 when every member was done, else 1.
-
-**D2. One faculty member (`match_one_faculty`), in this order.**
-
-1. **Faculty notes.** `faculty_notes.yaml` is loaded (a mistake in it is an
-   error for this member, D3) and their entry found by name. Each lead is
-   looked up in the list (`resolve_leads`); for a lead that is not in it,
-   the companies named like it are taken from the first
-   `faculty_notes.lead_sources` list that has them, for this member's run
-   only. With
-   `distance_full_score_miles` every distance score is recomputed with the
-   plateau; every lead gets distance score 1.0.
-2. **Profile.** The registration-form answers (`research_profile`), or for
-   the Faculty Database the research text, department and industry areas;
-   plus `extra_research`. Publications: every CSV in
-   `data/input/publications/` that lists the member, weighted by age and
-   type; titles containing an `ignore_publications` word are dropped
-   (`[faculty notes] N publications left out`); the 12 highest-weighted
-   titles are added to the profile the AI reads. Prints the faculty member,
-   department, number of publications and the start of the profile.
-3. **Companies for this member.** Each company's text is its profile
-   (`company_text`); its sector match against the member's primary and
-   secondary sectors; its size tier from revenue. Companies with status
-   Acquired, Out of Business or Liquidating are taken out of every tier
-   (`[status] N companies left out`). Prints `[size] Small: …, Mid: …,
-   Large: …`. Corporate groups are built.
-4. **Shortlist** (Small only, when there are more than 300 small
-   companies). Every company's embedding is read from `embeddings.db`
-   (`[prefilter] WARNING` when some are missing; they rank last). Each search
-   ranks the small companies with a description by cosine similarity (a
-   search text is embedded and cached; a lead search uses the lead's stored
-   embedding): the profile (without publications); for
-   registration-form faculty each of the first 8 keywords and the
-   industry-interests note; the `extra_research` text ("researcher's
-   notes"); each lead's description ("like lead: …"); and the publication
-   titles, a company counting its best weighted match with any one title.
-   `shortlist` takes the profile search's top 300 companies plus up to 30
-   new ones from each other search, and separately 100 + 10 per search for
-   hospitals and clinics. Prints `[prefilter] N small companies -> M
-   candidates`, with how many each search brought in. With 300 or fewer
-   small companies, all are scored.
-5. **Lead notes.** The researcher's note on a lead is added to that company's
-   text, so the AI reads it (and it is part of the cache key).
-6. **Small pass.** `score_alignments` on the shortlist, then `run_pass`
-   (below).
-7. **Second Small pass**, only with `--full` / `full_run` (every small
-   company with a description) or `--sample N` (the shortlist + N); same
-   steps; `--no-full` turns it off. The Small tab is built from this wider pass.
-8. **Mid and Large.** Every company in each tier: `score_alignments`, then
-   `run_pass` with minimum alignment 4.
-9. **Groups across tiers** (`dedupe_across_tiers`): a group listed in more
-   than one size tab keeps the member with the higher alignment (a tie goes
-   to the larger tier); the other tab moves up its next company.
-10. **Hospitals & Clinics.** The providers listed by each tier's pass are put
-    in one order and the top 50 taken, one per group. Providers left out get
-    no justification.
-11. **Leads**, if any: `[faculty notes] scoring N lead companies`. Every
-    lead, listed or not, gets alignment and partnership (from the cache or
-    the AI) and its funding score and academic adjustment.
-12. **Justifications.** `[justification] writing N ...`: every listed company
-    and every lead, 16 at a time. They are not cached, so each run writes
-    them fresh. Each is checked and, if needed, rewritten once or replaced by
-    a data-only one; it starts with the verdict; a company with no website
-    gets the "check it still operates" note (§3.3).
-13. **Sheets**, in this order: Researcher's leads (when there are leads; by
-    alignment, then name), the Small, Mid and Large tabs (top 50 each, in tab
-    order; a tier with no companies has no tab), Hospitals & Clinics - top
-    50, All Companies (every company, by
-    tier and rank, with its Stage, In Pre-filter, Found By and Preliminary
-    Score), Run Info.
-14. **Write** `data/output/<Name> Match <YYYYMMDD_HHMMSS>.xlsx`, a new file
-    every run. The columns in `output.hidden_columns` are hidden on every
-    sheet except All Companies and Run Info. The caches are saved.
-15. **Automatic QA** (24 checks, §9.2): printed as `[QA] <Name> match
-    workbook: passed 24/24 checks` or FAILED with the failing checks, and
-    added to Run Info as "Output QA". It reports; the workbook is kept either
-    way.
-16. Prints `[usage]` (AI calls, tokens in and out, seconds) and `[output]`
-    with the file's path.
-
-**`score_alignments`** (steps 6-8 and 11). A company with no text gets NA
-("No company description available - not scored") with no AI call. Otherwise
-it needs three answers, each cached under its own key (profile, company,
-industry, text, vote number). The missing ones are asked 16 at a time
-(`openai.concurrency`), each with up to 3 tries plus up to 8 waits when
-OpenAI says "slow down". Prints `[alignment] N answers to get (3 per company,
-M from cache)` and progress lines; answers are saved every 500 and at the
-end. The middle numeric answer counts; NA only when all three are NA. An NA
-answer is not saved, and `[alignment] N got no usable answer` says how many
-will be asked again next run.
-
-**`run_pass`** (steps 6-8):
-
-1. Alignment scores are normalised 0-1 (min-max across the pass's
-   companies).
-2. Preliminary score = (0.25 distance + 0.05 employees + 0.15 revenue + 0.30
-   alignment) / 0.75.
-3. Eligible: a numeric alignment at or above the tier's minimum (Small 0,
-   Mid 4, Large 4); hospitals and clinics 4 or more in every tier. NA is
-   never eligible.
-4. The top 100 eligible companies and the top 100 eligible hospitals/clinics
-   by preliminary score get a partnership answer (`partnership_scores`):
-   from the cache (per company and text, shared across faculty), else asked
-   16 at a time; every answer, NA included, is saved. Prints `[partnership]
-   top N: X from cache, Y new`.
-5. Overall score (§4): partnership normalised across those (NA = 0.5) plus
-   the academic adjustment, kept within 0-1; the funding score as it is.
-6. Sorted by overall score (or verdict first with `tab_order:
-   verdict_first`); `pick_listed` takes the first 50 companies and,
-   separately, the first 50 providers, one per corporate group.
-
-**D3. Stopping and failures.**
-
-| What happens | Result |
-|---|---|
-| A scoring or justification call keeps failing | Not an error: alignment or partnership becomes NA, a justification becomes the data-only one. The run goes on. (A failing embedding call is an error, next rows.) |
-| Ctrl-C | Queued AI calls are dropped and the answers so far saved; "Interrupted. Scores so far are cached - re-run to resume."; exit code 130. No workbook for that member. |
-| Any other error for one member (for example a mistake in `faculty_notes.yaml`) | `[ERROR] <name>: <message>`; caches saved; a Faculty Database member keeps Flag N ("will retry on next run"); the next member is run; exit code 1 at the end. |
-| An error inside the automatic QA | Treated as an error for that member (above), although the workbook was already written. |
-| No enriched file, or the faculty member not found | Stops before any AI call. |
-| Two runs at once | Not prevented; one run's new JSON-cache answers can be lost (§7). |
-
-**D4. What a match run reads and writes.**
-
-| | Read | Written |
-|---|---|---|
-| Files | `config.yaml`, `.env`, `companies_enriched.xlsx`, the registration form and/or the Faculty Database, `data/input/publications/*.csv`, `faculty_notes.yaml`, the `lead_sources` lists (only for a lead not in the list) | The new workbook; the Flag cell of the Faculty Database (Faculty Database runs only) |
-| Caches looked up | `embeddings.db`, `alignment_scores.json`, `company_scores.json` | The same three: new search texts, new answers |
-| Network | OpenAI only: embeddings of search texts not yet cached, alignment, partnership and justification calls | - |
-
-#### E. Shared companies app: `python -m streamlit run app.py`
-
-1. The page opens on `localhost`. Workbooks come from "Upload files" or
-   "Use the ones in data/output" (every `* Match *.xlsx` there, Excel's `~$`
-   lock files skipped).
-2. Each is read (`read_match_workbook`); a file that is not a match workbook
-   gets a warning. Only the newest run per faculty member (Run Info's run
-   date) is kept; older ones are listed as set aside.
-3. Sidebar filters: faculty, "Shared by at least" (2 or more), verdicts that
-   count, lists that count, company search.
-4. With fewer than two faculty members, a message and nothing else.
-5. `shared_companies` builds the table; `overlap_check.verify` re-reads the
-   workbooks with its own rules and runs 18 checks. Any failure: "QA failed",
-   the failing checks, and no result. All pass: "QA passed: N/N checks".
-6. The search filter is applied; then the counts (faculty compared, shared
-   companies, shared by 3 or more), the table, Excel and CSV downloads, and
-   per company each faculty member's verdict, list, scores and
-   justification. The app writes no files; downloads go through the browser.
-
-#### F. Tests
-
-`python run_tests.py` - 625 tests on made-up data, the AI stubbed, no
-network (`-v` names each test; `--catalogue` prints Appendix A). It is not
-part of a run: it checks the code after a change (§9.1).
 
 ## 4. Scoring model reference
 
