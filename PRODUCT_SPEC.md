@@ -80,7 +80,7 @@ cheap.
 | Capital IQ export (`companies_raw.xlsx`) | The company list. Columns are found by **header name** (any order); `check_export.py` reports a missing or nearly empty column before anything runs. |
 | Registration form (`BDIFR Faculty Registration From-documents.csv`) | The research profile: keywords, research description, nature of research, primary/secondary industry sector, department, industry-interest notes. The name is read to find the faculty member and the school is added to the profile. Two other answers (previous experience with industry, a specific company already in mind) are read but not used. Email, submitter and ID columns are never read. |
 | Scholarly-contributions CSVs (`data/input/publications/`) | Up to 12 titles, weighted by age and type, are added to the profile; all titles are also searched as their own shortlist query. Only Name, Title, Type and Year are used. |
-| Faculty notes (`data/input/faculty_notes.yaml`, optional) | Per-faculty adjustments: extra research text, named leads, a wider "nearby" distance, publications to ignore (§3.8). |
+| Faculty notes (`data/input/faculty_notes.yaml`, optional, written by hand) | Per-faculty adjustments: extra research text, named leads, a wider "nearby" distance, publications to ignore (§3.8). The only source of Researcher's leads. |
 
 **Name matching.** A faculty member is found by full name ignoring accents,
 case and punctuation (letters such as ı, ø, ł and ß spelled out, so
@@ -306,6 +306,17 @@ with Excel's Unhide; set in `config.yaml` `output.hidden_columns`.
 
 `data/input/faculty_notes.yaml` adjusts one faculty member's run; anyone not
 in it is matched exactly as before (this is tested).
+
+**It is written by hand** - by whoever runs BridgeAI, from what a faculty
+member tells the BD-IFR team - and it is the
+**only source of Researcher's leads**. No program writes it, and nothing
+fills it automatically. The registration form cannot: its question "Do you
+currently have a specific company or potential partnership you are
+interested in pursuing?" is answered Yes / Not yet / No and names no
+company (10 faculty answered Yes); that answer is read but not used. In
+December 2026 the file has three entries: Sharon Casavant (2 leads, extra
+research text, a wider "nearby"), Na Li (9 leads) and Necmi Biyikli (extra
+research text). Its layout and an example are in the README.
 
 | Field | Effect |
 |---|---|
