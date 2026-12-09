@@ -75,7 +75,7 @@ justifications are written fresh each run, so wording changes show up).
 ## One-time setup
 
 ```bash
-python3 -m venv venv                 # Windows: python -m venv venv
+python3 -m venv venv                 # Windows: py -m venv venv
 source venv/bin/activate             # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
@@ -96,9 +96,9 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 **Mac and Windows.** The Python steps run on both. `./run_enrich.sh` and
 `caffeinate` are Mac/Linux only: on Windows use `run_enrich.ps1` (see
 *Enrichment* below), drop `caffeinate -i` from the match command, and keep the
-PC awake for a long match run through its power settings. On a new Windows PC,
-make a new venv (a Mac `venv/` folder does not work there) and copy `.env`
-and `data/` across by hand - neither is on GitHub.
+PC awake for a long match run through its power settings. A new Windows PC,
+step by step (Python, Git, venv, `.env` in Notepad, copying `data/`, power
+settings): **[Setting up on Windows](#setting-up-on-windows)** below.
 
 **Memory.** Embeddings are kept in SQLite (`data/cache/embeddings.db`,
 about 1 GB). A match run reads only the companies in its list - on a
@@ -112,6 +112,197 @@ Check the install — no API key or network needed:
 ```bash
 python run_tests.py                  # 630 tests
 ```
+
+---
+
+## Setting up on Windows
+
+BridgeAI runs on Windows (the whole test suite passes there). Everything is
+typed in **PowerShell** - the Windows terminal, whose prompt starts with `PS`.
+Mac-only commands such as `./run_enrich.sh`, `caffeinate`, `open -e`,
+`source venv/bin/activate` and `cp` do not exist there; the Windows versions
+are below.
+
+### 1. Install Python and Git (once)
+
+- **Python 3.13** from <https://www.python.org/downloads/windows/> (Windows
+  installer, 64-bit). On the first screen tick **"Add python.exe to PATH"**.
+  If you missed it, nothing breaks: use `py` instead of `python` to create the
+  venv (step 3); inside the venv `python` works. The message *"Python was not
+  found; run without arguments to install from the Microsoft Store"* means
+  Python is not installed or not on PATH.
+- **Git:** `winget install --id Git.Git -e --source winget`, then close and
+  reopen PowerShell. (Without Git: on GitHub, **Code → Download ZIP**,
+  extract it and rename `NexusAI-main` to `NexusAI` - but you cannot
+  `git push` from that copy.)
+
+### 2. Get the code
+
+```powershell
+cd $HOME\Downloads
+git clone https://github.com/ipooja0920/NexusAI.git
+cd NexusAI
+```
+
+`git clone` creates the `NexusAI` folder itself - do not create it first.
+
+### 3. Python packages (once)
+
+```powershell
+py -m venv venv
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned    # once - lets "activate" run
+venv\Scripts\activate
+pip install -r requirements.txt
+python run_tests.py                                    # should end: All ... tests passed
+```
+
+- Never copy the `venv` folder from the Mac; it does not work on Windows.
+- If `activate` says *"running scripts is disabled on this system"*, run the
+  `Set-ExecutionPolicy` line. If that is refused (IT policy), run
+  `Set-ExecutionPolicy -Scope Process Bypass` in each new window instead.
+- A notice that a new pip release is available is harmless.
+- **In every new PowerShell window:** `cd $HOME\Downloads\NexusAI`, then
+  `venv\Scripts\activate`. The prompt then starts with `(venv)`.
+
+### 4. `.env` - your keys (Notepad)
+
+`.env` is not on GitHub. Make it from the template and fill it in:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+| Line in `.env` | What to put after the `=` | Needed by |
+|---|---|---|
+| `OPENAI_API_KEY=` | your OpenAI key | enrichment and matching |
+| `CONTACT_EMAIL=` | your email address | `fetch_sec_xbrl.py` (SEC requires it) |
+| `OPENALEX_API_KEY=` | your free key from <https://openalex.org/settings/api> | `fetch_openalex_ties.py` |
+| `OPENAI_BASE_URL=` | `https://us.api.openai.com/v1` - **only** if OpenAI answers *"Attempted to access resource with incorrect regional hostname. Please make your request to us.api.openai.com"* (a key whose OpenAI project is tied to the US region) | enrichment and matching |
+
+Rules:
+
+- A line that starts with `#` is ignored. In the template, `OPENALEX_API_KEY`,
+  `CONTACT_EMAIL` and `OPENAI_BASE_URL` start with `# ` - delete the `#`
+  **and** the space after it.
+- The value goes straight after the `=`: no quotes, no spaces.
+- Save with **Ctrl+S** (the `*` in Notepad's title disappears). Windows 11
+  Notepad can keep an edit in its tab without writing it to the file, so
+  always check (this prints the key **names** only, never the keys):
+
+  ```powershell
+  python -c "from dotenv import dotenv_values; print(sorted(dotenv_values('.env')))"
+  ```
+
+- If an edit does not stick, set one key from PowerShell instead (paste the key
+  when asked):
+
+  ```powershell
+  $k = Read-Host "Paste your OpenAlex key"
+  (Get-Content .env) -replace '^#? ?OPENALEX_API_KEY=.*', "OPENALEX_API_KEY=$k" | Set-Content .env -Encoding ascii
+  ```
+
+- Never paste a key into a chat, email or Teams; if one was shared, make a new
+  one and replace it here.
+
+### 5. The `data` folder (copied by hand)
+
+`data/` is never on GitHub (licensed Capital IQ data and faculty
+information). Copy it from the Mac. Folder and file names must be exactly
+these - for example `input` sits inside `data`, and the SEC folder is
+`xbrl` (not `xblr`):
+
+```
+NexusAI\data\
+├── companies_enriched.xlsx                      needed for matching
+├── input\                                       needed (whole folder)
+│   ├── BDIFR Faculty Registration From-documents.csv
+│   ├── companies_raw.xlsx
+│   ├── faculty_notes.yaml
+│   └── publications\  (scholarly-contributions CSVs)
+├── cache\
+│   ├── embeddings.db                            needed for matching (most important)
+│   ├── alignment_scores.json, company_scores.json        needed for matching
+│   ├── geocode.json, company_profiles.json               needed to re-enrich
+│   └── sbir_clean.csv, ctgov_clean.csv, formd_clean.csv,
+│       xbrl_clean.csv, openalex_companies.csv            needed to re-enrich
+├── sources\xbrl\company_tickers.json            needed to re-enrich
+├── datasets\<list>\companies_enriched.xlsx      needed for faculty-notes leads
+└── output\                                      past match workbooks (the app reads them)
+```
+
+Not needed: `cache\embeddings.json` (the old backup - if you do copy it, it
+must be complete; an incomplete copy makes every run start copying it into
+`embeddings.db` again), `review\`, and the other `sources\` folders (they can
+be downloaded again). `sources\openalex\` only saves OpenAlex calls when the
+ties for a list were fetched before.
+
+**Moving it:** zip on the Mac, from the project folder:
+
+```bash
+zip -r ~/Downloads/bridgeai_data.zip data/companies_enriched.xlsx data/input data/cache/embeddings.db data/cache/alignment_scores.json data/cache/company_scores.json data/cache/geocode.json data/cache/company_profiles.json data/cache/sbir_clean.csv data/cache/ctgov_clean.csv data/cache/formd_clean.csv data/cache/xbrl_clean.csv data/cache/openalex_companies.csv data/sources/xbrl/company_tickers.json data/datasets data/output -x "*.DS_Store"
+```
+
+Upload the zip privately (your own OneDrive, or a Teams chat with yourself -
+never a shared channel) and stay on the page until the upload has finished.
+On Windows, download it and unzip it **with `tar`**, in the `NexusAI` folder.
+File Explorer's own unzip fails on large zips with *"Access to the compressed
+(zipped) folder is denied"*:
+
+```powershell
+Unblock-File $HOME\Downloads\bridgeai_data.zip
+tar -xf $HOME\Downloads\bridgeai_data.zip -C .
+```
+
+If you unzip it somewhere else first, `Move-Item` the `data` folder into
+`NexusAI` - a move on the same drive takes seconds; a copy takes long.
+Teams/SharePoint adds a few KB to each Excel file it stores; the data inside
+is unchanged (checked December 2026).
+
+Check it:
+
+```powershell
+python check_export.py                       # ends with: OK - every column found ...
+python match_faculty.py --row 19 --dry-run   # no AI calls, no cost
+```
+
+### 6. Keep the PC awake during long runs
+
+- **Settings → System → Power → Screen, sleep, & hibernate timeouts →
+  "Make my device sleep after" → Never** (plugged in), or once in PowerShell:
+  `powercfg /change standby-timeout-ac 0`. It stays set. The screen turning
+  off is fine; Hibernate stops a run just like Sleep.
+- **Windows+L** (lock) does not stop a run. Signing out, restarting, shutting
+  down, the power button (set to Sleep) or a Windows Update restart do - run
+  the same command again; cached work is kept.
+- `run_enrich.ps1` keeps the PC awake by itself while it runs.
+- Close Excel files BridgeAI writes before a run: Windows does not let a
+  program save a workbook that is open in Excel.
+- **One run at a time.** Do not start a second enrichment (or match) in
+  another window on the same data: the caches are saved whole, so the run that
+  saves last drops the other's new answers, both write the same workbooks,
+  and the AI calls for the same companies are paid twice. `run_enrich.ps1`
+  does not block a second run the way `./run_enrich.sh` does on the Mac.
+
+### 7. Mac commands and their Windows versions
+
+| Mac (Terminal) | Windows (PowerShell) |
+|---|---|
+| `cd ~/Downloads/NexusAI` | `cd $HOME\Downloads\NexusAI` |
+| `source venv/bin/activate` | `venv\Scripts\activate` |
+| `cp .env.example .env` | `Copy-Item .env.example .env` |
+| `open -e .env` | `notepad .env` |
+| `./run_enrich.sh` | `powershell -ExecutionPolicy Bypass -File .\run_enrich.ps1`, or `python combine_companies.py` then `python enrich_companies.py` |
+| `caffeinate -i python match_faculty.py --faculty "First Last"` | `python match_faculty.py --faculty "First Last"` (sleep set to Never) |
+| `unzip file.zip` | `tar -xf file.zip -C .` |
+
+**OpenAlex on a new PC:** run `python fetch_openalex.py` first - it makes
+`data\sources\openalex\openalex_raw_*.json`, which `fetch_openalex_ties.py`
+needs - then `python fetch_openalex_ties.py` and `python clean_openalex.py`.
+
+**Saving output to a file** (`> log.txt`): run `setx PYTHONUTF8 1` once and
+open a new window, so names with accents or Turkish letters do not stop the
+run.
 
 ---
 
@@ -653,3 +844,11 @@ running, and you did not create it, the lock is left over and can be removed.
 | `Killed`, or the computer slows to a crawl, during a match run | Should no longer happen (embeddings are read per company from `embeddings.db`). If it does, close other programs and check `embeddings.db` exists in `data/cache`. |
 | `[cache] moving embeddings.json into embeddings.db` at the start of a run | One time only, when the database does not exist yet (about a minute); later runs skip it. The old file is left untouched. |
 | Results show the wrong number of companies | `companies_enriched.xlsx` is another list — re-run `./run_enrich.sh` for the right export. |
+| Windows: `Python was not found; run without arguments to install from the Microsoft Store` | Python is not installed, or not on PATH - install it, or use `py` (see *Setting up on Windows*). |
+| Windows: `git : The term 'git' is not recognized` | Install Git (`winget install --id Git.Git -e --source winget`) and open a new PowerShell window. |
+| Windows: `... cannot be loaded because running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once (or `-Scope Process Bypass` in each window). |
+| Windows: `The term 'open' (or 'source', 'cp') is not recognized` | A Mac command - use the Windows version (*Setting up on Windows*, step 7). |
+| Windows: *"Access to the compressed (zipped) folder is denied"* when unzipping | File Explorer's unzip fails on large zips - use `tar -xf file.zip -C .` in PowerShell. |
+| `No OPENALEX_API_KEY in .env` although you added it | The line still starts with `#`, or Notepad did not save - check with the `dotenv_values` command in *Setting up on Windows*, step 4. |
+| `FileNotFoundError: ... openalex_raw_institutions.json` | Run `python fetch_openalex.py` first - it makes that file. |
+| `401 - Attempted to access resource with incorrect regional hostname. Please make your request to us.api.openai.com` | Add `OPENAI_BASE_URL=https://us.api.openai.com/v1` to `.env`. |
