@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 625 tests, no API key or network needed
+python run_tests.py          # 630 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -146,6 +146,10 @@ are cached.
 ```bash
 ./run_enrich.sh
 ```
+
+On Windows: `powershell -ExecutionPolicy Bypass -File .\run_enrich.ps1` - the
+same two steps in that window, with the PC kept awake until they end (leave
+the window open).
 
 Starts the job in the background (it keeps running if you close Terminal or
 the screen sleeps) and shows its progress live, with a rough time left:

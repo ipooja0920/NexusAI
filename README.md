@@ -94,9 +94,11 @@ installed works (a venv, or conda's `base`); `./run_enrich.sh` finds
 `venv/` or `.venv/` by itself.
 
 **Mac and Windows.** The Python steps run on both. `./run_enrich.sh` and
-`caffeinate` are Mac/Linux only: on Windows run `python combine_companies.py`
-then `python enrich_companies.py`, drop `caffeinate -i` from the match
-command, and keep the PC awake through its power settings.
+`caffeinate` are Mac/Linux only: on Windows use `run_enrich.ps1` (see
+*Enrichment* below), drop `caffeinate -i` from the match command, and keep the
+PC awake for a long match run through its power settings. On a new Windows PC,
+make a new venv (a Mac `venv/` folder does not work there) and copy `.env`
+and `data/` across by hand - neither is on GitHub.
 
 **Memory.** Embeddings are kept in SQLite (`data/cache/embeddings.db`,
 about 1 GB). A match run reads only the companies in its list - on a
@@ -108,7 +110,7 @@ is kept as a backup - see *The data/ folder*.)
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 625 tests
+python run_tests.py                  # 630 tests
 ```
 
 ---
@@ -214,6 +216,21 @@ or the screen sleeps, and it shows progress live with a time estimate.
 Foreground alternatives (testing): `python combine_companies.py` then
 `python enrich_companies.py` with `--skip-geocode`, `--skip-embeddings` or
 `--skip-profiles`.
+
+**On Windows**, from the project folder in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_enrich.ps1
+powershell -ExecutionPolicy Bypass -File .\run_enrich.ps1 --skip-geocode   # options go to enrich_companies.py
+```
+
+It runs the same two steps, with the same logs (`logs\combine_last.log`,
+`logs\enrich_<date_time>.log`), and keeps the PC from sleeping until the
+enrichment ends. It runs in that window, not in the background: leave the
+window open, keep the PC plugged in and the lid open (or set Power Options
+to "Do nothing" when the lid is closed). Ctrl-C stops it. Close the Excel
+files it writes first - Windows does not let a program save a workbook that
+is open in Excel.
 
 ### Matching — `match_faculty.py`
 
@@ -600,7 +617,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 625 tests, stubbed AI, no network
+python run_tests.py          # 630 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```

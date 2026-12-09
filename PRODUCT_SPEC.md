@@ -354,7 +354,7 @@ every detail field, the Excel download); the result appears only if all pass.
 | Secondary scores | Recomputed every run | Partnership cached across faculty; funding computed from data |
 | Output | Template copy with scattered columns (+ PPT) | Per-faculty workbook: size tabs, providers, leads, All Companies, Run Info |
 | State tracking | None | Caches (resume-safe); Flag column for the Faculty Database |
-| Configuration | Hardcoded constants, per-OS code forks | Single `config.yaml`; Python runs on Mac and Windows (`run_enrich.sh` and `caffeinate` are Mac/Linux only) |
+| Configuration | Hardcoded constants, per-OS code forks | Single `config.yaml`; Python runs on Mac and Windows (`run_enrich.sh` and `caffeinate` are Mac/Linux only; `run_enrich.ps1` on Windows) |
 | Quality checks | None | A test suite of the code, and automatic checks of every run's real output (§9) |
 | Secrets | Hardcoded in source | `.env`, git-ignored |
 
@@ -438,8 +438,8 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │   │   │       asked again; when the day's allowance runs out the run stops and the next run
 │   │   │       carries on
 │   │   └── python clean_openalex.py -> openalex_companies.csv and openalex_ties.csv
-│   └── C4. ./run_enrich.sh (Mac/Linux; on Windows run python combine_companies.py, then
-│       │   python enrich_companies.py)
+│   └── C4. ./run_enrich.sh (Mac/Linux; on Windows run_enrich.ps1 runs the same two steps in
+│       │   its window, with the PC kept awake until they end)
 │       ├── --watch, --status and --stop act on a job already running, then exit
 │       ├── refuses to start while a job is running (logs/enrich.pid)
 │       ├── Python: venv/bin/python, else .venv/bin/python, else python3 / python; stops if it
@@ -692,7 +692,7 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │   └── 6. search filter applied; counts (faculty compared, shared companies, shared by 3 or
 │       more); the table; Excel and CSV downloads (through the browser); per company each
 │       faculty member's verdict, list, scores and justification
-└── F. Tests: python run_tests.py - 625 tests on made-up data, the AI stubbed, no network (-v
+└── F. Tests: python run_tests.py - 630 tests on made-up data, the AI stubbed, no network (-v
     names each test; --catalogue prints Appendix A); not part of a run, it checks the code
     after a change (§9.1)
 ```
@@ -763,6 +763,7 @@ NexusAI/                       (project folder; the product is BridgeAI)
 ├── combine_companies.py        Capital IQ + sources → companies_combined.xlsx
 ├── enrich_companies.py         Stage 0 → companies_enriched.xlsx
 ├── run_enrich.sh               combine + enrich in the background (caffeinate)
+├── run_enrich.ps1              the same on Windows, in the window, PC kept awake
 ├── match_faculty.py            Stage 1 → data/output/<Name> Match ….xlsx
 ├── app.py                      shared-companies screen (python -m streamlit run app.py)
 ├── enrich_funding.py, enrich_sbir.py, enrich_xbrl.py   older source path; not run any
@@ -936,8 +937,10 @@ again.
   answers. Nothing is corrupted; the lost answers are asked - and paid for -
   again next time. Run faculty one after another.
 - **Mac-only helpers.** `run_enrich.sh` and `caffeinate` exist only on Mac /
-  Linux; on Windows run `combine_companies.py` then `enrich_companies.py`
-  and keep the PC awake through its power settings.
+  Linux. On Windows `run_enrich.ps1` does the enrichment and keeps the PC
+  awake, but runs in its window rather than in the background (no
+  `--watch`, `--status` or `--stop`); a match run needs the PC kept awake
+  through its power settings.
 - **The automatic output QA flags, it does not stop.** A failed check is
   printed and recorded in Run Info, and the workbook is still written. If the
   check itself crashed, the run would report that faculty member as an
@@ -1010,7 +1013,7 @@ output.
 ### 9.1 The test suite (run by hand)
 
 ```
-python run_tests.py               # all 625 tests, about a minute
+python run_tests.py               # all 630 tests, about a minute
 python run_tests.py -v            # each test's name
 python run_tests.py --catalogue   # the list in Appendix A
 ```
@@ -1059,8 +1062,9 @@ matches the tests.
 | 34 | **Shared companies app (overlap)** (`tests/test_overlap.py`) | 13 | Reading match workbooks; counting a company once per faculty; filters; newest run; Excel download; the page. |
 | 35 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 32 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
 | 36 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
-| 37 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
-| | **Total** | **625** | |
+| 37 | **Windows (paths, run_enrich.ps1)** (`tests/test_windows.py`) | 5 | No Mac / Linux-only paths such as /tmp in the code (and the check catches the old one); run_enrich.ps1 is plain ASCII for Windows PowerShell 5.1 and runs what run_enrich.sh runs, keeping the PC awake. |
+| 38 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
+| | **Total** | **630** | |
 
 ### 9.2 Automatic checks during every run
 
@@ -1108,7 +1112,7 @@ listed; (14) verdict; (15) research-fit score; (16) overall score;
 
 ## Appendix A — Every test
 
-Generated by `python run_tests.py --catalogue` - 625 tests in 37 groups.
+Generated by `python run_tests.py --catalogue` - 630 tests in 38 groups.
 
 <details><summary><b>Scoring math</b> - 41 tests (<code>tests/test_scoring.py</code>)</summary>
 
@@ -1909,6 +1913,16 @@ Generated by `python run_tests.py --catalogue` - 625 tests in 37 groups.
 - `TestSizeTierRule.test_rule` - rule
 - `TestSizeTiers.test_each_tier_ranked_in_its_own_tab` - each tier ranked in its own tab
 - `TestSizeTiers.test_thresholds_come_from_config` - thresholds come from config
+
+</details>
+
+<details><summary><b>Windows (paths, run_enrich.ps1)</b> - 5 tests (<code>tests/test_windows.py</code>)</summary>
+
+- `TestWindows.test_no_mac_only_paths_in_the_code` - No script uses /tmp or /dev/null (docstrings and comments aside).
+- `TestWindows.test_openalex_test_option_uses_the_system_temp_folder` - fetch_openalex_ties.py --test once wrote to /tmp, which does not exist on Windows.
+- `TestWindows.test_powershell_script_is_plain_ascii` - Windows PowerShell 5.1 reads a script without a BOM in the old
+- `TestWindows.test_powershell_script_runs_what_run_enrich_sh_runs` - Combine, then enrich with the options passed on; logs as on the
+- `TestWindows.test_the_check_finds_a_mac_only_path` - The check above catches the old fetch_openalex_ties.py line.
 
 </details>
 

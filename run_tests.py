@@ -54,6 +54,7 @@ SUITES = [
     ("Shared companies app (overlap)", "tests.test_overlap"),
     ("Shared companies app QA (cross-check, page)", "tests.test_overlap_qa"),
     ("End-to-end pipeline", "tests.test_pipeline"),
+    ("Windows (paths, run_enrich.ps1)", "tests.test_windows"),
     ("Docs in step with the tests", "tests.test_docs"),
 ]
 

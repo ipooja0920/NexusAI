@@ -46,6 +46,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -65,6 +66,9 @@ SINCE = 2005
 RECENT_FROM = 2024          # papers from this year on count as a CURRENT tie
 PAUSE = 0.12
 COST_PER_CALL = 0.0001
+# --test keeps its institution lookups in the system temp folder (/tmp does
+# not exist on Windows)
+TEST_LOOKUP_CACHE = Path(tempfile.gettempdir()) / "oa_lookup_test.json"
 
 
 class OutOfBudget(Exception):
@@ -229,7 +233,7 @@ def main() -> int:
                 print(f"     {g}")
         ids = [short_id(g["key"]) for g in group_by(questions(o, this_year)["coauthored_recent"][0],
                                                      "authorships.institutions.id", key)["groups"][:5]]
-        print("\n  institution lookup:", lookup_institutions(ids, key, Path("/tmp/oa_lookup_test.json")))
+        print("\n  institution lookup:", lookup_institutions(ids, key, TEST_LOOKUP_CACHE))
         print("\nIf these show counts and universities, run:  python fetch_openalex_ties.py\n")
         return 0
 
