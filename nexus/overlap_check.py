@@ -230,6 +230,14 @@ def verify(sources: Sequence[Tuple[str, Union[str, Path, bytes]]], app_books,
     add("Best fits column", not bad, bad[:3])
     order = [(-int(a), -int(b)) for a, b in zip(summary["Faculty count"], summary["Best fits"])]
     add("Most shared first, then most Best fits", order == sorted(order))
+
+    def by_score(fs):          # highest overall score first, no score last, then name
+        return sorted(fs, key=lambda f: (-(fs[f]["overall"] if fs[f]["overall"] is not None
+                                           else -1e9), f.casefold()))
+    bad = [got[k]["Company"] for k in both
+           if str(got[k]["Faculty"]).split(", ") != by_score(want[k])
+           or list(detail.loc[detail["Company"] == got[k]["Company"], "Faculty"]) != by_score(want[k])]
+    add("Each company's faculty by overall score, highest first", not bad, bad[:3])
     add("Shared by 3 or more", int((summary["Faculty count"] >= 3).sum()) ==
         sum(len(v) >= 3 for v in want.values()))
 

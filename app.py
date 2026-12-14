@@ -216,7 +216,8 @@ for _, r in rows.iterrows():
                     + f" · listed on {r['Listed on']}"
                     + (f" · overall score {overall:.2f}" if pd.notna(overall) else ""))
         if isinstance(r["Justification"], str) and r["Justification"].strip():
-            st.write(r["Justification"])
+            # "$185m ... $395m" would otherwise be read as a formula
+            st.markdown(r["Justification"].replace("$", "\\$"))
 
 with st.expander("Faculty included"):
     for b in books:

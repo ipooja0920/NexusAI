@@ -90,14 +90,28 @@ class TestShared(unittest.TestCase):
     def test_shared_list(self):
         s, d = shared_companies([self.a, self.b, self.c])
         got = dict(zip(s["Company"], s["Faculty"]))
+        # faculty by their overall score for the company, highest first
         self.assertEqual(got["Jazz Pharmaceuticals plc (NasdaqGS:JAZZ)"],
-                         "Na Li, Necmi Biyikli, Sharon Casavant")
-        self.assertEqual(got["AbbVie Inc."], "Sharon Casavant, Na Li")   # Better fit before Good
+                         "Na Li, Sharon Casavant, Necmi Biyikli")          # 0.71, 0.55, 0.40
+        self.assertEqual(got["AbbVie Inc."], "Sharon Casavant, Na Li")   # 0.5; a lead has no score
         self.assertNotIn("Only Li Inc.", got)
         self.assertNotIn("Hidden Co", got)
         self.assertEqual(list(s["Company"])[0], "Jazz Pharmaceuticals plc (NasdaqGS:JAZZ)")
         self.assertEqual(int(s.iloc[0]["Faculty count"]), 3)
         self.assertIn("Na Li: Best fit", s.iloc[0]["Verdicts"])
+
+    def test_faculty_in_order_of_overall_score(self):
+        """Within a company, highest overall score first - not by verdict:
+        Sharon's Good fit (0.55) comes before Necmi's Better fit (0.40); the
+        detail rows (the page's cards) are in the same order."""
+        s, d = shared_companies([self.a, self.b, self.c])
+        jazz = s.loc[s["Company"].str.startswith("Jazz")].iloc[0]
+        self.assertEqual(jazz["Faculty"], "Na Li, Sharon Casavant, Necmi Biyikli")
+        self.assertEqual(jazz["Verdicts"],
+                         "Na Li: Best fit; Sharon Casavant: Good fit; Necmi Biyikli: Better fit")
+        rows = d[d["Company"] == jazz["Company"]]
+        self.assertEqual(list(rows["Faculty"]), ["Na Li", "Sharon Casavant", "Necmi Biyikli"])
+        self.assertEqual(list(rows["Overall score"]), sorted(rows["Overall score"], reverse=True))
 
     def test_once_per_faculty_with_where(self):
         s, d = shared_companies([self.a, self.b])

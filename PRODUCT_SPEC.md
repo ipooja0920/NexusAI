@@ -331,14 +331,15 @@ A local Streamlit screen (`python -m streamlit run app.py`) reads several facult
 match workbooks and lists the companies matched by two or more faculty
 members. A company is a match for a faculty member when it is listed on one
 of their top-50 tabs, Hospitals & Clinics or Researcher's leads. Per company
-it shows the faculty, each one's verdict (recomputed from the alignment
+it shows the faculty - in order of their overall score for that company,
+highest first - each one's verdict (recomputed from the alignment
 score), where it is listed and the justification; filters set the minimum
 number of faculty, the verdicts and lists that count. The newest workbook per
 faculty member is used. Companies are joined by name (case, spacing and a
 trailing ticker ignored). It runs on `localhost`, writes nothing, and sends
 no usage statistics; logic in `nexus/overlap.py`. Before anything is shown,
 `nexus/overlap_check.py` re-reads the workbooks with its own simple rules and
-checks the result (18 checks: companies, faculty, verdicts, Best fits, order,
+checks the result (19 checks: companies, faculty, verdicts, Best fits, order,
 every detail field, the Excel download); the result appears only if all pass.
 
 ### 3.9 Architecture comparison at a glance
@@ -690,13 +691,14 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │   │   lists that count, company search
 │   ├── 4. fewer than two faculty members -> a message and nothing else
 │   ├── 5. shared_companies builds the table; overlap_check.verify re-reads the workbooks with
-│   │   │   its own rules and runs 18 checks
+│   │   │   its own rules and runs 19 checks
 │   │   ├── any failure -> "QA failed", the failing checks, no result
 │   │   └── all pass -> "QA passed: N/N checks"
 │   └── 6. search filter applied; counts (faculty compared, shared companies, shared by 3 or
 │       more); the table; Excel and CSV downloads (through the browser); per company each
-│       faculty member's verdict, list, scores and justification
-└── F. Tests: python run_tests.py - 637 tests on made-up data, the AI stubbed, no network (-v
+│       faculty member's verdict, list, scores and justification, faculty in order of their
+│       overall score for the company, highest first
+└── F. Tests: python run_tests.py - 639 tests on made-up data, the AI stubbed, no network (-v
     names each test; --catalogue prints Appendix A); not part of a run, it checks the code
     after a change (§9.1)
 ```
@@ -1017,7 +1019,7 @@ output.
 ### 9.1 The test suite (run by hand)
 
 ```
-python run_tests.py               # all 637 tests, about a minute
+python run_tests.py               # all 639 tests, about a minute
 python run_tests.py -v            # each test's name
 python run_tests.py --catalogue   # the list in Appendix A
 ```
@@ -1063,12 +1065,12 @@ matches the tests.
 | 31 | **Download contact (CONTACT_EMAIL)** (`tests/test_contact.py`) | 4 | The contact address comes from .env; no address in the download scripts; the SEC download stops without one. |
 | 32 | **Hidden columns in match workbooks** (`tests/test_hidden_columns.py`) | 5 | D and F–W hidden in the file itself, values kept; other sheets untouched; config choices; a real run. |
 | 33 | **Automatic output QA (match + enrich)** (`tests/test_output_check.py`) | 7 | The end-of-run checks pass on a real run, and 17 + 7 deliberate mistakes are each caught by the right check. |
-| 34 | **Shared companies app (overlap)** (`tests/test_overlap.py`) | 13 | Reading match workbooks; counting a company once per faculty; filters; newest run; Excel download; the page. |
-| 35 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 32 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
+| 34 | **Shared companies app (overlap)** (`tests/test_overlap.py`) | 14 | Reading match workbooks; counting a company once per faculty; filters; newest run; Excel download; the page. |
+| 35 | **Shared companies app QA (cross-check, page)** (`tests/test_overlap_qa.py`) | 33 | 200 random cases against a simple reference; reading and counting edge cases; the page, its filters and its QA gate; older Streamlit. |
 | 36 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
 | 37 | **Windows (paths, run_enrich.ps1)** (`tests/test_windows.py`) | 5 | No Mac / Linux-only paths such as /tmp in the code (and the check catches the old one); run_enrich.ps1 is plain ASCII for Windows PowerShell 5.1 and runs what run_enrich.sh runs, keeping the PC awake. |
 | 38 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
-| | **Total** | **637** | |
+| | **Total** | **639** | |
 
 ### 9.2 Automatic checks during every run
 
@@ -1082,7 +1084,7 @@ matches the tests.
 | Match: each justification | Starts with the verdict its score gives | The label is replaced |
 | End of enrichment | 8 checks (below) | `[QA] enriched file: FAILED` with the checks |
 | End of a match run | 24 checks (below) | `[QA] ... FAILED` with the checks; also in Run Info |
-| Shared-companies screen | 18 checks (below) | "QA failed" and no result shown |
+| Shared-companies screen | 19 checks (below) | "QA failed" and no result shown |
 
 **End of enrichment** (`nexus/output_check.py`): (1) same companies as the
 combined file, same order; (2) distance score = exp(−miles / decay), no
@@ -1108,15 +1110,16 @@ config; (24) Run Info names the faculty member.
 **Shared-companies screen** (`nexus/overlap_check.py`, workbooks re-read with
 its own rules): (1) newest workbook per faculty; (2) every listed company
 read; (3) same shared companies; (4) same faculty per company; (5) faculty
-count; (6) verdict per faculty; (7) Best fits; (8) order; (9) shared by 3 or
-more; (10) one detail row per company per faculty; (11) detail found under
-the table's name; (12) detail rows belong to listed companies; (13) where
-listed; (14) verdict; (15) research-fit score; (16) overall score;
-(17) justification; (18) Excel download matches the table.
+count; (6) verdict per faculty; (7) Best fits; (8) order; (9) each
+company's faculty by overall score, highest first; (10) shared by 3 or
+more; (11) one detail row per company per faculty; (12) detail found under
+the table's name; (13) detail rows belong to listed companies; (14) where
+listed; (15) verdict; (16) research-fit score; (17) overall score;
+(18) justification; (19) Excel download matches the table.
 
 ## Appendix A — Every test
 
-Generated by `python run_tests.py --catalogue` - 637 tests in 38 groups.
+Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
 
 <details><summary><b>Scoring math</b> - 41 tests (<code>tests/test_scoring.py</code>)</summary>
 
@@ -1839,7 +1842,7 @@ Generated by `python run_tests.py --catalogue` - 637 tests in 38 groups.
 
 </details>
 
-<details><summary><b>Shared companies app (overlap)</b> - 13 tests (<code>tests/test_overlap.py</code>)</summary>
+<details><summary><b>Shared companies app (overlap)</b> - 14 tests (<code>tests/test_overlap.py</code>)</summary>
 
 - `TestApp.test_page` - page
 - `TestBasics.test_company_key` - company key
@@ -1848,6 +1851,7 @@ Generated by `python run_tests.py --catalogue` - 637 tests in 38 groups.
 - `TestNotAWorkbook.test_bad_files` - bad files
 - `TestRealOutput.test_match_faculty_output` - match faculty output
 - `TestShared.test_excel` - excel
+- `TestShared.test_faculty_in_order_of_overall_score` - Within a company, highest overall score first - not by verdict:
 - `TestShared.test_filters` - filters
 - `TestShared.test_newest_run_kept` - newest run kept
 - `TestShared.test_once_per_faculty_with_where` - once per faculty with where
@@ -1857,7 +1861,7 @@ Generated by `python run_tests.py --catalogue` - 637 tests in 38 groups.
 
 </details>
 
-<details><summary><b>Shared companies app QA (cross-check, page)</b> - 32 tests (<code>tests/test_overlap_qa.py</code>)</summary>
+<details><summary><b>Shared companies app QA (cross-check, page)</b> - 33 tests (<code>tests/test_overlap_qa.py</code>)</summary>
 
 - `TestCounting.test_excel_round_trip` - excel round trip
 - `TestCounting.test_faculty_names_kept_exactly` - faculty names kept exactly
@@ -1870,6 +1874,7 @@ Generated by `python run_tests.py --catalogue` - 637 tests in 38 groups.
 - `TestCrossCheck.test_random_cases` - random cases
 - `TestPage.test_bad_and_lock_files` - bad and lock files
 - `TestPage.test_company_detail` - company detail
+- `TestPage.test_dollar_amounts_not_read_as_a_formula` - '$185m cash ...; $395m R&D' once showed as a maths formula on the
 - `TestPage.test_empty_folder` - empty folder
 - `TestPage.test_fewer_than_two_faculty` - fewer than two faculty
 - `TestPage.test_filters` - filters

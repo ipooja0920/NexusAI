@@ -385,9 +385,10 @@ class TestPage(_Page):
         self.assertEqual(self.metrics(at), ["3", "3", "1"])
         df = at.dataframe[0].value
         self.assertEqual(list(df["Company"]), ["Shared A (NYSE:A)", "Shared B", "Shared C"])
-        self.assertEqual(df.iloc[0]["Faculty"], "Na Li, Necmi Biyikli, Sharon Casavant")
+        # faculty by overall score for the company: 0.8, 0.5, 0.4
+        self.assertEqual(df.iloc[0]["Faculty"], "Na Li, Sharon Casavant, Necmi Biyikli")
         self.assertEqual(df.iloc[0]["Verdicts"],
-                         "Na Li: Best fit; Necmi Biyikli: Better fit; Sharon Casavant: Good fit")
+                         "Na Li: Best fit; Sharon Casavant: Good fit; Necmi Biyikli: Better fit")
         self.assertEqual(list(df.columns), ["Company", "Faculty count", "Faculty", "Verdicts", "Best fits"])
 
     def test_filters(self):
@@ -430,6 +431,21 @@ class TestPage(_Page):
             self.assertIn(bit, text)
         self.assertIn("Best fit: a.", text)                   # old label shown as the new one
         self.assertNotIn("Strong fit", text)
+        cards = [m.value for m in at.markdown if m.value.startswith("**")]
+        self.assertEqual([c.split("**")[1] for c in cards],   # highest overall score first
+                         ["Na Li", "Sharon Casavant", "Necmi Biyikli"])
+
+    def test_dollar_amounts_not_read_as_a_formula(self):
+        """'$185m cash ...; $395m R&D' once showed as a maths formula on the
+        page (Streamlit reads text between two $ as one)."""
+        write_book(self.d / "Na Li Match 20261120_130654.xlsx", "Na Li", {
+            "Mid": [("Shared A", 8, 0.8, "Best fit: $185m cash + short-term investments; $395m R&D.")]})
+        write_book(self.d / "Sharon Casavant Match 20261030_142252.xlsx", "Sharon Casavant", {
+            "Large": [("Shared A", 3, 0.5, "Good fit: a.")]})
+        at = self.page()
+        at.selectbox[0].set_value("Shared A").run()
+        text = [m.value for m in at.markdown if "185m" in m.value]
+        self.assertEqual(text, ["Best fit: \\$185m cash + short-term investments; \\$395m R&D."])
 
     def test_fewer_than_two_faculty(self):
         write_book(self.d / "Na Li Match 1.xlsx", "Na Li", {"Mid": [("X", 8, 0.5, "")]})
@@ -559,6 +575,10 @@ class TestQAGate(unittest.TestCase):
             t = s.copy(); t.loc[1, "Best fits"] = 0
             caught("Best fits column", summary=t)
             caught("Most shared first, then most Best fits", summary=s.iloc[::-1].reset_index(drop=True))
+            t = s.copy(); t.loc[0, "Faculty"] = ", ".join(reversed(t.loc[0, "Faculty"].split(", ")))
+            caught("Each company's faculty by overall score, highest first", summary=t)
+            t = det.iloc[::-1].reset_index(drop=True)
+            caught("Each company's faculty by overall score, highest first", detail=t)
             caught("One detail row per company per faculty (7)", detail=det.iloc[1:])
             t = det.copy(); t.loc[0, "Listed on"] = "Small #9"
             caught("Detail: where it is listed", detail=t)

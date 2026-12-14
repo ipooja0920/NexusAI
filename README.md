@@ -110,7 +110,7 @@ is kept as a backup - see *The data/ folder*.)
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 637 tests
+python run_tests.py                  # 639 tests
 ```
 
 ---
@@ -558,7 +558,7 @@ cannot be interpreted as an integer" error. Same command on Mac and Windows.
   workbooks, read a second time with separate code (`nexus/overlap_check.py`):
   the companies, the faculty for each, every verdict, Best-fit count, sort
   order, each detail row (where listed, verdict, scores, justification) and
-  the Excel download. The table appears only under **"QA passed: 18/18
+  the Excel download. The table appears only under **"QA passed: 19/19
   checks"**; if any check fails it shows **"QA failed"** with what failed, and
   no result.
 - **Workbooks:** upload them, or choose *Use the ones in data/output*. One
@@ -569,8 +569,10 @@ cannot be interpreted as an integer" error. Same command on Mac and Windows.
   Researcher's leads sheet (All Companies is not used).
 - **Result:** Company · Faculty count · Faculty ("Na Li, Sharon Casavant") ·
   each one's verdict · how many have it as a Best fit; most-shared first.
-  Pick a company to see, per faculty member, the verdict, where it is listed
-  (e.g. "Mid #3"), the overall score and the justification. **Download
+  For each company the faculty are in order of their overall score for it,
+  highest first (in the table and in the detail). Pick a company to see, per
+  faculty member, the verdict, where it is listed (e.g. "Mid #3"), the
+  overall score and the justification. **Download
   Excel** (Shared companies, Details, Faculty) or **CSV**.
 - **Filters** (left): faculty, shared by at least N, which verdicts and which
   lists count, company search.
@@ -828,7 +830,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 637 tests, stubbed AI, no network
+python run_tests.py          # 639 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```

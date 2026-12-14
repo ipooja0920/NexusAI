@@ -209,6 +209,8 @@ def shared_companies(books: Iterable[MatchWorkbook], min_faculty: int = 2,
       Verdicts ("Na Li: Best fit; Sharon Casavant: Good fit"), Best fits.
     detail: one row per company per faculty member - where it is listed,
       the verdict, scores and the justification.
+    Within a company, faculty are in order of their overall score for it,
+    highest first (no score last; a tie by name), in both.
 
     `verdicts` / `lists` keep only matches with those verdicts / on those
     lists (None = all)."""
@@ -245,12 +247,13 @@ def shared_companies(books: Iterable[MatchWorkbook], min_faculty: int = 2,
             "Justification": first["justification"],
         })
     detail = pd.DataFrame(per)
-    order = {v: i for i, v in enumerate(VERDICTS)}
+    # within a company: highest overall score first, no score last, then name
+    detail["_s"] = -pd.to_numeric(detail["Overall score"], errors="coerce").fillna(-1e9)
+    detail["_f"] = detail["Faculty"].str.casefold()
 
     summary = []
     for key, g in detail.groupby("key", sort=False):
-        g = g.sort_values(["Verdict", "Faculty"], key=lambda s: s.map(order) if s.name == "Verdict"
-                          else s.str.casefold())
+        g = g.sort_values(["_s", "_f"])
         n = g["Faculty"].nunique()
         if n < max(1, int(min_faculty)):
             continue
@@ -274,8 +277,7 @@ def shared_companies(books: Iterable[MatchWorkbook], min_faculty: int = 2,
     # must still be found by the name the table shows
     detail["Company"] = detail["key"].map(dict(zip(summary["key"], summary["Company"])))
     detail["_o"] = detail["key"].map({k: i for i, k in enumerate(keep)})
-    detail["_v"] = detail["Verdict"].map(order)
-    detail = detail.sort_values(["_o", "_v", "Faculty"]).drop(columns=["_o", "_v", "key"])
+    detail = detail.sort_values(["_o", "_s", "_f"]).drop(columns=["_o", "_s", "_f", "key"])
     summary = summary.drop(columns=["key"]).reset_index(drop=True)
     return summary, detail.reset_index(drop=True)
 
