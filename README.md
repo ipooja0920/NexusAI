@@ -110,7 +110,7 @@ is kept as a backup - see *The data/ folder*.)
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 630 tests
+python run_tests.py                  # 637 tests
 ```
 
 ---
@@ -766,6 +766,26 @@ on). `fetch_openalex.py` runs without one at $0.10 a day. Get a key free at
 <https://openalex.org/settings/api> and add it to `.env` as
 `OPENALEX_API_KEY=...`.
 
+**Keeping OpenAlex up to date.** Saved data is reused, so a re-run asks only
+what is missing - a company's OpenAlex data stays as it was when first
+fetched. To bring it up to date:
+
+```bash
+python fetch_openalex.py --refresh                # company list and research topics
+python fetch_openalex_ties.py --refresh           # every saved tie asked again
+python fetch_openalex_ties.py --older-than 180    # or: only ties fetched over 180 days ago
+python clean_openalex.py
+./run_enrich.sh                                   # Windows: .\run_enrich.ps1
+```
+
+A saved tie is also asked again by itself when its question changes: in a new
+year the "since 2024" and per-year questions cover one more year (about two
+thirds of the questions; about $0.25 for a 7,000-company list). The old
+answer stays until its new one has arrived, and a `--refresh` that runs out of
+the day's allowance carries on with the next `--refresh` run. Companies whose
+OpenAlex text changes get new AI profiles and embeddings at enrichment, and
+their research-fit questions are asked again at the next match.
+
 ### Refreshing a source
 
 ```bash
@@ -808,7 +828,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 630 tests, stubbed AI, no network
+python run_tests.py          # 637 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```

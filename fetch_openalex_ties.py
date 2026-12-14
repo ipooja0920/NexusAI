@@ -29,6 +29,17 @@ about $1 of calls a day; each call here costs $0.0001. Every answer is saved
 as it arrives, so if the day's allowance runs out the run stops cleanly and
 the next run picks up where it left off.
 
+Saved answers are reused, so a re-run asks only what is missing. A saved
+answer is asked again when:
+  - its question changed: in a new year "papers 2024-2026" becomes
+    "papers 2024-2027", so the recent and per-year questions are re-asked
+    once a year, by themselves
+  - it is older than --older-than DAYS
+  - --refresh is given: every answer saved before the refresh began. A
+    refresh that runs out of allowance carries on with the next --refresh
+    run, without asking again what it already refreshed.
+The old answer stays until its new one has arrived.
+
 OpenAlex is not reachable from Claude's environments - run from Terminal.
 
 Input:  data/sources/openalex/openalex_raw_institutions.json  (fetch_openalex.py)
@@ -39,6 +50,8 @@ Output: data/sources/openalex/ties/<openalex id>_<question>.json
 Usage:
     python fetch_openalex_ties.py --test       # one company, prints the answers
     python fetch_openalex_ties.py              # everything (resumes)
+    python fetch_openalex_ties.py --older-than 180   # also re-ask answers over 180 days old
+    python fetch_openalex_ties.py --refresh    # re-ask every saved answer
 """
 from __future__ import annotations
 
@@ -51,7 +64,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date
+from collections import Counter
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -71,8 +85,69 @@ COST_PER_CALL = 0.0001
 TEST_LOOKUP_CACHE = Path(tempfile.gettempdir()) / "oa_lookup_test.json"
 
 
+REFRESH_MARK = "refresh_started.txt"     # in OUT while a --refresh is under way
+
+
 class OutOfBudget(Exception):
     pass
+
+
+def answer_path(org: dict, question: str) -> Path:
+    return OUT / f"{org['institution'] or org['funder']}_{question}.json"
+
+
+def saved_at(path: Path, data: dict) -> datetime:
+    """When an answer was fetched: written into each answer since December
+    2026; for an older answer, the date of its file."""
+    s = (data or {}).get("fetched_at")
+    if s:
+        try:
+            return datetime.fromisoformat(s)
+        except ValueError:
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime)
+
+
+def why_ask(path: Path, flt: str, older_than: int | None = None,
+            refresh_before: datetime | None = None, now: datetime | None = None):
+    """None when the saved answer can be used as it is; otherwise why the
+    question is asked again: 'new', 'question changed', 'older', 'refresh'."""
+    if not path.exists():
+        return "new"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return "new"                     # cut off part-way through writing
+    if data.get("filter") != flt:
+        return "question changed"        # e.g. papers 2024-2026 -> 2024-2027
+    when = saved_at(path, data)
+    if refresh_before is not None and when < refresh_before:
+        return "refresh"
+    if older_than is not None and (now or datetime.now()) - when > timedelta(days=older_than):
+        return "older"
+    return None
+
+
+def save_answer(path: Path, data: dict) -> None:
+    """Written next to it first, then put in place: an interrupted write
+    never replaces a good answer with half a file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def refresh_start(out: Path) -> datetime:
+    """The moment the current --refresh began - kept in a small file, so a
+    refresh that stops part-way resumes instead of starting over."""
+    mark = out / REFRESH_MARK
+    if mark.exists():
+        try:
+            return datetime.fromisoformat(mark.read_text(encoding="utf-8").strip())
+        except ValueError:
+            pass
+    start = datetime.now()
+    mark.write_text(start.isoformat(timespec="seconds"), encoding="utf-8")
+    return start
 
 
 def short_id(url) -> str:
@@ -183,7 +258,7 @@ def candidates(orgs: list) -> list:
 
 def lookup_institutions(ids: list, key, cache: Path) -> dict:
     """id -> {name, type, country}, 100 per call, cached."""
-    known = json.loads(cache.read_text()) if cache.exists() else {}
+    known = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     todo = [i for i in ids if i not in known]
     for k in range(0, len(todo), 100):
         chunk = todo[k:k + 100]
@@ -195,7 +270,7 @@ def lookup_institutions(ids: list, key, cache: Path) -> dict:
                                         "country": r.get("country_code")}
         for i in chunk:
             known.setdefault(i, {"name": None, "type": None, "country": None})
-        cache.write_text(json.dumps(known))
+        cache.write_text(json.dumps(known), encoding="utf-8")
         time.sleep(PAUSE)
     return known
 
@@ -213,7 +288,13 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--test", action="store_true",
                     help="ask the questions for one well-known company and print the answers")
+    ap.add_argument("--older-than", type=int, metavar="DAYS",
+                    help="also re-ask saved answers older than DAYS days")
+    ap.add_argument("--refresh", action="store_true",
+                    help="re-ask every saved answer (resumes if it stops part-way)")
     args = ap.parse_args()
+    if args.older_than is not None and args.older_than < 0:
+        ap.error("--older-than needs 0 or more days")
     key = api_key()
     this_year = date.today().year
     print("\n=== BridgeAI: OpenAlex research ties ===\n")
@@ -239,26 +320,36 @@ def main() -> int:
 
     todo = candidates(orgs)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "organisations.json").write_text(json.dumps(todo))
+    (OUT / "organisations.json").write_text(json.dumps(todo), encoding="utf-8")
+    refresh_before = refresh_start(OUT) if args.refresh else None
     calls = [(o, q, f, fld) for o in todo for q, (f, fld) in questions(o, this_year).items()]
-    pending = [c for c in calls
-               if not (OUT / f"{c[0]['institution'] or c[0]['funder']}_{c[1]}.json").exists()]
+    reasons = {id(c): why_ask(answer_path(c[0], c[1]), c[2], args.older_than, refresh_before)
+               for c in calls}
+    pending = [c for c in calls if reasons[id(c)]]
+    why = Counter(reasons[id(c)] for c in pending)
     print(f"  OpenAlex companies that could be ours: {len(todo):,}")
-    print(f"  questions: {len(calls):,}  (already saved {len(calls) - len(pending):,})")
+    print(f"  questions: {len(calls):,}  (already saved and current {len(calls) - len(pending):,})")
+    if pending:
+        labels = {"new": "new", "question changed": "question changed (new year)",
+                  "older": f"older than {args.older_than} days", "refresh": "refresh"}
+        print("  to ask: " + ", ".join(f"{labels[k]} {v:,}" for k, v in why.items()))
+    if refresh_before is not None:
+        print(f"  refresh: every answer saved before {refresh_before:%Y-%m-%d %H:%M} is asked again")
     print(f"  cost of what is left: about ${len(pending) * COST_PER_CALL:.2f} "
           "(free allowance is about $1 a day)\n")
     t0 = time.time()
     try:
         for n, (o, q, flt, fld) in enumerate(pending, 1):
             res = group_by(flt, fld, key)
-            path = OUT / f"{o['institution'] or o['funder']}_{q}.json"
-            path.write_text(json.dumps({"org": o, "question": q, "filter": flt, **res}))
+            save_answer(answer_path(o, q),
+                        {"org": o, "question": q, "filter": flt,
+                         "fetched_at": datetime.now().isoformat(timespec="seconds"), **res})
             if n % 100 == 0 or n == len(pending):
                 print(f"  {n:>6,}/{len(pending):,}   ({(time.time() - t0) / 60:.1f} min)")
             time.sleep(PAUSE)
         ids = sorted({short_id(g["key"])
                       for p in OUT.glob("*_*.json") if not p.name.startswith(("organisations", "institution"))
-                      for g in json.loads(p.read_text())["groups"]
+                      for g in json.loads(p.read_text(encoding="utf-8"))["groups"]
                       if "by_year" not in p.name})
         print(f"\n  looking up {len(ids):,} co-author institutions (type, country)...")
         lookup_institutions(ids, key, OUT / "institution_types.json")
@@ -266,6 +357,9 @@ def main() -> int:
         print("\n  OpenAlex says today's free allowance is used up. Everything so far is")
         print("  saved - run the same command again tomorrow and it carries on.\n")
         return 2
+    if refresh_before is not None:
+        (OUT / REFRESH_MARK).unlink(missing_ok=True)
+        print("\n  refresh complete")
     print(f"\n  done -> {OUT}")
     print("  Next: python clean_openalex.py\n")
     return 0

@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 630 tests, no API key or network needed
+python run_tests.py          # 637 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -126,7 +126,11 @@ python clean_clinicaltrials.py                # → data/cache/ctgov_clean.csv
 
 ```bash
 python fetch_openalex.py                      # → data/sources/openalex/
-python fetch_openalex.py --refresh
+python fetch_openalex.py --refresh            # company list and topics again
+python fetch_openalex_ties.py                 # ties; reuses saved answers
+python fetch_openalex_ties.py --refresh       # every saved tie asked again
+python fetch_openalex_ties.py --older-than 180   # only ties over 180 days old
+python clean_openalex.py                      # → data/cache/openalex_*.csv
 ```
 
 Order among these does not matter.
