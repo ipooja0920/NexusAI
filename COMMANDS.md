@@ -24,7 +24,7 @@ cp .env.example .env
 Check it worked:
 
 ```bash
-python run_tests.py          # 639 tests, no API key or network needed
+python run_tests.py          # 645 tests, no API key or network needed
 ```
 
 After this you do **not** need `source venv/bin/activate` for `./run_enrich.sh` —
@@ -92,7 +92,7 @@ python enrich_sbir.py --recent-years 3        # narrow the "recent funding" wind
 This one downloads for itself, so it needs both steps:
 
 ```bash
-python fetch_sec_xbrl.py                      # → data/sources/xbrl/
+python fetch_sec_xbrl.py                      # → data/sources/xbrl/ (years move forward by themselves)
 python fetch_sec_xbrl.py --years 2024 2025
 python fetch_sec_xbrl.py --quarters 2026Q1 2026Q2
 python fetch_sec_xbrl.py --refresh            # ignore cache, refetch

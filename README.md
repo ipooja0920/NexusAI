@@ -110,7 +110,7 @@ is kept as a backup - see *The data/ folder*.)
 Check the install — no API key or network needed:
 
 ```bash
-python run_tests.py                  # 639 tests
+python run_tests.py                  # 645 tests
 ```
 
 ---
@@ -728,12 +728,20 @@ SBIR refreshes the file monthly.
 `clean_xbrl.py` turns it into `data/cache/xbrl_clean.csv`:
 
 ```bash
-python fetch_sec_xbrl.py                    # CY2023-CY2025 + the last 4 quarter-ends
+python fetch_sec_xbrl.py                    # last 3 filed years + the last 4 quarter-ends
 python fetch_sec_xbrl.py --years 2024 2025
 python fetch_sec_xbrl.py --quarters 2026Q1 2026Q2
 python fetch_sec_xbrl.py --refresh          # ignore the cache and refetch
 python clean_xbrl.py
 ```
+
+The years move forward by themselves: R&D and revenue for the last 3 years
+whose annual reports are filed (year end + 90 days, so 2023-2025 until
+30 March 2027, then 2024-2026), cash for the last 4 quarter-ends. What counts
+as *recent* money in the funding score follows the same date:
+`combine.formd_recent_from`, `funding.oa_funded_from` and
+`funding.recency.fresh_year` in `config.yaml` are `auto` (2025 in December
+2026); write a year or date there instead to fix one.
 
 It fetches R&D expense and revenue (money over a year) and cash and
 short-term investments (money held at a quarter-end). Capital IQ says how big
@@ -830,7 +838,7 @@ No code changes are needed to retune a run.
 ## Tests
 
 ```bash
-python run_tests.py          # 639 tests, stubbed AI, no network
+python run_tests.py          # 645 tests, stubbed AI, no network
 python run_tests.py -v       # each test name
 python run_tests.py --catalogue   # every test as Markdown (PRODUCT_SPEC Appendix A)
 ```

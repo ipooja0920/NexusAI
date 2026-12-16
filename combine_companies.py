@@ -89,9 +89,10 @@ FORM D columns (from data/cache/formd_clean.csv, built by clean_formd.py):
   formd_match_by        name | name+address | ambiguous | unconfirmed
   formd_raised          Yes if it has raised private money in the filings
                         we hold (2023 onward); No if not
-  formd_recent_usdmm    money raised on or after combine.formd_recent_from,
-                        $ millions
-                        in config.yaml (currently 2025-01-01)
+  formd_recent_usdmm    money raised on or after combine.formd_recent_from
+                        in config.yaml, $ millions (auto: 1 January of the
+                        latest year with annual figures filed - 2025 in
+                        December 2026)
   formd_last_year       year of the latest filing that brought in new money
   formd_industry_group  industry the company gave SEC, most recent first
 
@@ -916,8 +917,7 @@ def main() -> int:
     fd_counts = Counter()
     fd_ciks = [None] * len(raw)
     if formd_path.exists():
-        recent_from = (cfg.raw.get("combine") or {}).get("formd_recent_from",
-                                                          "2025-01-01")
+        recent_from = cfg.formd_recent_from
         formd = summarise_formd(formd_path, recent_from)
         print(f"  Form D companies       {len(formd):>7,}   (recent money from {recent_from})")
         fd_by_name = name_index(formd)

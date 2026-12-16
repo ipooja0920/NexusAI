@@ -46,6 +46,12 @@ class TestPeriods(unittest.TestCase):
         self.assertEqual(F.default_quarters(date(2026, 1, 15)),
                          [(2025, 1), (2025, 2), (2025, 3), (2025, 4)])
 
+    def test_annual_years_follow_the_calendar(self):
+        """R&D and revenue: the last 3 years whose annual reports are filed, not fixed years."""
+        self.assertEqual(F.default_years(date(2026, 12, 16)), [2023, 2024, 2025])
+        self.assertEqual(F.default_years(date(2027, 3, 30)), [2023, 2024, 2025])
+        self.assertEqual(F.default_years(date(2027, 3, 31)), [2024, 2025, 2026])
+
     def test_parse_quarter(self):
         self.assertEqual(F.parse_quarter("2026Q2"), (2026, 2))
         self.assertEqual(F.parse_quarter("2026q1"), (2026, 1))

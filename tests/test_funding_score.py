@@ -8,13 +8,21 @@ max vs sum, ageing towards neutral, and the caps.
 """
 from __future__ import annotations
 
+import tempfile
 import unittest
+from datetime import date
+from pathlib import Path
+
+import yaml
 
 from nexus.funding import company_academic_adjustment, company_funding_score
 from nexus.scoring import academic_adjustment, log_score, money_score, recency_factor
-from nexus.settings import Settings
+from nexus.settings import CONFIG_PATH, Settings
+from nexus.years import date_setting, latest_annual_year, year_setting
 
-CFG = Settings().funding
+# a fixed date, so `auto` years are the same whenever the tests run
+TODAY = date(2026, 12, 16)
+CFG = Settings(today=TODAY).funding
 REC = CFG["recency"]
 ACA = Settings().academic
 FRESH = REC["fresh_year"]
@@ -209,6 +217,49 @@ class TestAcademicAdjustment(unittest.TestCase):
     def test_nothing_known(self):
         self.assertEqual(company_academic_adjustment({"university_past": float("nan")}, ACA),
                          (0.0, "No academic track record found."))
+
+
+
+class TestYearsMoveForward(unittest.TestCase):
+    """`auto` in config.yaml: what counts as recent money follows the
+    calendar instead of staying at 2025 for ever."""
+
+    def test_latest_annual_year_waits_for_annual_reports(self):
+        """The year just ended counts once its annual reports are due (year end + 90 days)."""
+        self.assertEqual(latest_annual_year(date(2026, 12, 16)), 2025)
+        self.assertEqual(latest_annual_year(date(2027, 3, 30)), 2025)
+        self.assertEqual(latest_annual_year(date(2027, 3, 31)), 2026)
+
+    def test_auto_gives_the_old_fixed_values_in_december_2026(self):
+        """On 16 Dec 2026 auto equals the years config.yaml used to hold, so results did not change."""
+        self.assertEqual((CFG["recency"]["fresh_year"], CFG["oa_funded_from"],
+                          CFG["formd_recent_from"]), (2025, 2025, "2025-01-01"))
+
+    def test_auto_moves_on_after_the_annual_reports(self):
+        """From 31 Mar 2027 the cut-offs are 2026, and the funding reason says so."""
+        f = Settings(today=date(2027, 4, 1)).funding
+        self.assertEqual((f["recency"]["fresh_year"], f["oa_funded_from"],
+                          f["formd_recent_from"]), (2026, 2026, "2026-01-01"))
+        self.assertIn("raised $5.0m since 2026", company_funding_score({"formd_recent_usdmm": 5}, f)[1])
+
+    def test_a_year_written_in_config_is_kept(self):
+        """A year or date written in config.yaml instead of auto is used as written."""
+        raw = yaml.safe_load(Path(CONFIG_PATH).read_text(encoding="utf-8"))
+        raw.setdefault("combine", {})["formd_recent_from"] = date(2024, 7, 1)
+        raw["funding"]["oa_funded_from"] = 2023
+        raw["funding"]["recency"]["fresh_year"] = 2024
+        path = Path(tempfile.mkdtemp()) / "config.yaml"
+        path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+        f = Settings(path, today=date(2030, 1, 1)).funding
+        self.assertEqual((f["recency"]["fresh_year"], f["oa_funded_from"],
+                          f["formd_recent_from"]), (2024, 2023, "2024-07-01"))
+
+    def test_auto_spellings(self):
+        """auto in any case, or a missing setting, is worked out; a number is kept."""
+        for v in ("auto", " AUTO ", None):
+            self.assertEqual(year_setting(v, TODAY), 2025)
+            self.assertEqual(date_setting(v, TODAY), "2025-01-01")
+        self.assertEqual(year_setting("2022", TODAY), 2022)
 
 
 if __name__ == "__main__":

@@ -113,9 +113,10 @@ website).
   geocoded (Nominatim, ArcGIS fallback; cached) → miles from UConn Storrs
   (41.8073, −72.2536).
 - **Size scores** from revenue and employees (§4).
-- **Funding score** — is there money available *now* (§4), from Form D
-  raises since 2025, SEC cash and R&D, running SBIR/STTR awards and recent
-  university research the company funded.
+- **Funding score** — is there money available *now* (§4), from recent
+  Form D raises (since 1 January of the latest year with annual reports
+  filed: 2025 in December 2026), SEC cash and R&D, running SBIR/STTR awards
+  and recent university research the company funded.
 - **Academic adjustment** — its track record with universities (past SBIR,
   clinical-trial and co-authored research partners), added to the AI
   partnership score at match time.
@@ -399,7 +400,9 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │   │   │   re-clean when the file is refreshed
 │   │   └── -> data/cache/sbir_clean.csv
 │   ├── SEC XBRL
-│   │   ├── get: fetch_sec_xbrl.py -> data/sources/xbrl/
+│   │   ├── get: fetch_sec_xbrl.py -> data/sources/xbrl/ - R&D and revenue for the last 3
+│   │   │   years whose annual reports are filed (year end + 90 days), cash for the last 4
+│   │   │   quarter-ends; both move forward with the date
 │   │   ├── clean: clean_xbrl.py
 │   │   └── -> data/cache/xbrl_clean.csv
 │   ├── ClinicalTrials.gov
@@ -465,8 +468,9 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │       │   │   ├── unmatched -> sbir_awarded = No
 │       │   │   └── ambiguous or unconfirmed -> recorded as such, award columns left blank
 │       │   ├── 4. Form D (formd_clean.csv) - recent money counted from
-│       │   │   combine.formd_recent_from (2025-01-01); matched by name or name + address;
-│       │   │   unmatched -> formd_raised = No
+│       │   │   combine.formd_recent_from (auto: 1 January of the latest year with annual
+│       │   │   reports filed - 2025-01-01 in December 2026); matched by name or name +
+│       │   │   address; unmatched -> formd_raised = No
 │       │   ├── 5. SEC XBRL (xbrl_clean.csv) - matched by ticker, or by the CIK of the matched
 │       │   │   Form D filer; its revenue is held back for step 9
 │       │   ├── 6. ClinicalTrials.gov (ctgov_clean.csv) - by name only (trial records have no
@@ -698,7 +702,7 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 │       more); the table; Excel and CSV downloads (through the browser); per company each
 │       faculty member's verdict, list, scores and justification, faculty in order of their
 │       overall score for the company, highest first
-└── F. Tests: python run_tests.py - 639 tests on made-up data, the AI stubbed, no network (-v
+└── F. Tests: python run_tests.py - 645 tests on made-up data, the AI stubbed, no network (-v
     names each test; --catalogue prints Appendix A); not part of a run, it checks the code
     after a change (§9.1)
 ```
@@ -711,7 +715,7 @@ BridgeAI - every step is a command typed in Terminal, in the project folder
 | Distance | 25% | `exp(−miles/400)`; unknown address → 0. With `distance_full_score_miles: N`: `exp(−max(0, miles−N)/400)`. Named leads: 1.0 |
 | Partnership | 15% | AI, 1–9, normalised across the companies given it; NA → 0.5; then + academic adjustment (bonuses, together at most +0.15: funded university papers +0.10; past SBIR/STTR or clinical-trial university partner +0.05 each; co-wrote papers with a university +0.05; any SBIR/STTR award +0.03. Penalties, together at most −0.10: university partner on a running award or trial −0.05 each), kept within 0–1 |
 | Revenue | 15% | Size fit: under $5m → 0.2; $5m–$100m → 0.4; **$100m–$1bn → 1.0**; $1bn → $5bn tapering 1.0 → 0.2; above $5bn → 0.2; no figure → 0.5 |
-| Funding | 10% | Money available now, 0–1 from data (no AI): the best of Form D raised since 2025, SEC cash + short-term investments, SEC R&D expense and running SBIR/STTR awards, each on a log scale (a figure below the scale's floor scores down to 0) and, above 0.5, aged towards 0.5 by its year; funding university papers since 2025 → 1.0; no evidence → 0.5, or 0.55 for a company under $100m (or of unknown revenue) that raised private money before |
+| Funding | 10% | Money available now, 0–1 from data (no AI): the best of recent Form D raises (since `combine.formd_recent_from`), SEC cash + short-term investments, SEC R&D expense and running SBIR/STTR awards, each on a log scale (a figure below the scale's floor scores down to 0) and, above 0.5, aged towards 0.5 by its year; funding university papers since `funding.oa_funded_from` → 1.0 (both `auto`: the latest year with annual reports filed, 2025 in December 2026 and moving forward each 31 March); no evidence → 0.5, or 0.55 for a company under $100m (or of unknown revenue) that raised private money before |
 | Employees | 5% | `min(1, employees / 1000)`; no figure → 0 (unlike revenue, not neutral). Capital IQ often has none for private companies — in one 7,116-company list 85% had no figure even after the SBIR fill-in |
 
 The preliminary score uses distance, employees, revenue and alignment only,
@@ -895,7 +899,7 @@ again.
 ### What the funding numbers do and do not mean
 
 - **The funding score asks "is there money now?"**, so only current signals
-  count: Form D money raised since 2025, SBIR/STTR awards still running on
+  count: recent Form D money (since `combine.formd_recent_from`), SBIR/STTR awards still running on
   the day `clean_sbir.py` ran, and the latest SEC cash and R&D figures (aged
   by their year). Older money is kept only as yes/no (raised
   private money before; ever had an SBIR/STTR award) - there are no lifetime
@@ -1019,7 +1023,7 @@ output.
 ### 9.1 The test suite (run by hand)
 
 ```
-python run_tests.py               # all 639 tests, about a minute
+python run_tests.py               # all 645 tests, about a minute
 python run_tests.py -v            # each test's name
 python run_tests.py --catalogue   # the list in Appendix A
 ```
@@ -1039,11 +1043,11 @@ matches the tests.
 | 5 | **Company-name matching** (`tests/test_matching.py`) | 49 | Name normalisation, state and ZIP from addresses, website domains, legal forms, match confidence - built from real rows that once matched wrongly. |
 | 6 | **Company match rule** (`tests/test_company_match_rule.py`) | 35 | Same name / similar name confirmed by website or ZIP / website only; acronyms; repeated Capital IQ rows. |
 | 7 | **Funding join** (`tests/test_funding_join.py`) | 22 | The older funding caches joined onto companies; a missing cache gives blank columns, not an error; ticker parsing. |
-| 8 | **Funding score** (`tests/test_funding_score.py`) | 33 | Log scale, ageing by year, best signal wins, absence vs zero, the R&D sanity rule; academic adjustment bonuses, penalties and caps. |
+| 8 | **Funding score** (`tests/test_funding_score.py`) | 38 | Log scale, ageing by year, best signal wins, absence vs zero, the R&D sanity rule; academic adjustment bonuses, penalties and caps; `auto` years that move forward with the date, or a year written in config.yaml. |
 | 9 | **SBIR cleaning** (`tests/test_clean_sbir.py`) | 30 | Raw SBIR/STTR awards to one clean row each: values, research institution, running today, UEI, output file. |
 | 10 | **Form D cleaning** (`tests/test_clean_formd.py`) | 29 | Which filings are kept; one fundraise filed several times; separate fundraises; money raised since the last filing. |
 | 11 | **XBRL cleaning** (`tests/test_clean_xbrl.py`) | 23 | SEC frames to one row per company, concept and period; which tag wins; files and columns. |
-| 12 | **XBRL fetch + combine** (`tests/test_xbrl_pipeline.py`) | 35 | Periods asked for; saved downloads reused; ticker, then Form D CIK; revenue filled from SEC. |
+| 12 | **XBRL fetch + combine** (`tests/test_xbrl_pipeline.py`) | 36 | Periods asked for (annual years and quarter-ends follow the date); saved downloads reused; ticker, then Form D CIK; revenue filled from SEC. |
 | 13 | **ClinicalTrials.gov cleaning** (`tests/test_clean_clinicaltrials.py`) | 23 | API pages to one row per trial per company; university partners; status; fields; the download. |
 | 14 | **ClinicalTrials.gov combine** (`tests/test_ctgov_combine.py`) | 12 | Trial columns on the combined file and how a company is found. |
 | 15 | **OpenAlex ties fetch** (`tests/test_fetch_openalex_ties.py`) | 12 | Questions asked per company and grouping of the answers (network replaced); saved answers reused, and asked again for a new year, --older-than and --refresh (resumable, old answer kept until replaced). |
@@ -1070,7 +1074,7 @@ matches the tests.
 | 36 | **End-to-end pipeline** (`tests/test_pipeline.py`) | 28 | Full runs; Flag flips; resume after an interruption; caches reused; one bad faculty does not stop the rest; --dry-run spends nothing; size tiers; --full; providers. |
 | 37 | **Windows (paths, run_enrich.ps1)** (`tests/test_windows.py`) | 5 | No Mac / Linux-only paths such as /tmp in the code (and the check catches the old one); run_enrich.ps1 is plain ASCII for Windows PowerShell 5.1 and runs what run_enrich.sh runs, keeping the PC awake. |
 | 38 | **Docs in step with the tests** (`tests/test_docs.py`) | 3 | This section and Appendix A list every test group and test; the docs state the real total. |
-| | **Total** | **639** | |
+| | **Total** | **645** | |
 
 ### 9.2 Automatic checks during every run
 
@@ -1119,7 +1123,7 @@ listed; (15) verdict; (16) research-fit score; (17) overall score;
 
 ## Appendix A — Every test
 
-Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
+Generated by `python run_tests.py --catalogue` - 645 tests in 38 groups.
 
 <details><summary><b>Scoring math</b> - 41 tests (<code>tests/test_scoring.py</code>)</summary>
 
@@ -1354,7 +1358,7 @@ Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
 
 </details>
 
-<details><summary><b>Funding score</b> - 33 tests (<code>tests/test_funding_score.py</code>)</summary>
+<details><summary><b>Funding score</b> - 38 tests (<code>tests/test_funding_score.py</code>)</summary>
 
 - `TestAcademicAdjustment.test_bonuses_add_up_to_the_cap` - bonuses add up to the cap
 - `TestAcademicAdjustment.test_current_partner_counts_against` - current partner counts against
@@ -1389,6 +1393,11 @@ Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
 - `TestRecency.test_old_money_is_heavily_discounted` - Money awarded in 2011 was spent in 2011.
 - `TestRecency.test_the_most_recent_source_wins` - A company still filing Form D is current whether or not its SBIR
 - `TestRecency.test_this_year_is_full_weight` - this year is full weight
+- `TestYearsMoveForward.test_a_year_written_in_config_is_kept` - A year or date written in config.yaml instead of auto is used as written.
+- `TestYearsMoveForward.test_auto_gives_the_old_fixed_values_in_december_2026` - On 16 Dec 2026 auto equals the years config.yaml used to hold, so results did not change.
+- `TestYearsMoveForward.test_auto_moves_on_after_the_annual_reports` - From 31 Mar 2027 the cut-offs are 2026, and the funding reason says so.
+- `TestYearsMoveForward.test_auto_spellings` - auto in any case, or a missing setting, is worked out; a number is kept.
+- `TestYearsMoveForward.test_latest_annual_year_waits_for_annual_reports` - The year just ended counts once its annual reports are due (year end + 90 days).
 
 </details>
 
@@ -1489,7 +1498,7 @@ Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
 
 </details>
 
-<details><summary><b>XBRL fetch + combine</b> - 35 tests (<code>tests/test_xbrl_pipeline.py</code>)</summary>
+<details><summary><b>XBRL fetch + combine</b> - 36 tests (<code>tests/test_xbrl_pipeline.py</code>)</summary>
 
 - `TestCache.test_not_published_writes_nothing` - not published writes nothing
 - `TestCache.test_refresh_always_fetches` - refresh always fetches
@@ -1502,6 +1511,7 @@ Generated by `python run_tests.py --catalogue` - 639 tests in 38 groups.
 - `TestMatch.test_ticker_first` - ticker first
 - `TestMatch.test_ticker_map_includes_every_share_class` - ticker map includes every share class
 - `TestMatch.test_ticker_of` - ticker of
+- `TestPeriods.test_annual_years_follow_the_calendar` - R&D and revenue: the last 3 years whose annual reports are filed, not fixed years.
 - `TestPeriods.test_every_fetched_tag_is_read_by_clean` - A tag fetched but not listed in clean_xbrl would be downloaded and
 - `TestPeriods.test_every_tag_read_by_clean_is_fetched` - every tag read by clean is fetched
 - `TestPeriods.test_flow_tags_asked_by_year_stock_tags_by_quarter_end` - flow tags asked by year stock tags by quarter end

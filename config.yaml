@@ -204,8 +204,11 @@ components:
 combine:
   # Form D money counts as "recent" from this date up to the newest filing
   # in the download. Startups raise enough for 18-24 months, so a round from
-  # early 2025 is very likely still in the bank.
-  formd_recent_from: 2025-01-01
+  # early last year is very likely still in the bank.
+  # auto = 1 January of the latest year whose annual reports are filed
+  # (year end + 90 days): 2025-01-01 until 30 Mar 2027, then 2026-01-01.
+  # Write a date (e.g. 2025-01-01) to fix it instead. See nexus/years.py.
+  formd_recent_from: auto
 
 # --------- Funding score ---------------------------------------------
 # "Is there money available NOW?" - arithmetic over figures from filings,
@@ -218,7 +221,7 @@ combine:
 # R&D, $10m+ in the bank, or a recent multi-million raise.
 funding:
   signals:
-    formd_recent:   {lo: 0.5, hi: 20}    # Form D money raised since 2025
+    formd_recent:   {lo: 0.5, hi: 20}    # Form D money since formd_recent_from
     cash_total:     {lo: 5,   hi: 100}   # SEC cash + short-term investments
     rd_expense:     {lo: 1,   hi: 50}    # SEC R&D spend, latest year
     sbir_active:    {lo: 0.1, hi: 2}     # SBIR/STTR awards still running -
@@ -226,11 +229,14 @@ funding:
                                          # route for paying a university
   # OpenAlex: a university wrote papers this company funded, in this year
   # or later -> it is paying academics now -> full marks
-  oa_funded_from: 2025
+  # auto = the latest year whose annual reports are filed (2025 until
+  # 30 Mar 2027, then 2026); write a year to fix it instead
+  oa_funded_from: auto
   # A figure is trusted by the year it describes: older money shrinks
   # TOWARDS neutral (never below what no figure at all would score).
   recency:
-    fresh_year: 2025          # this year or later -> full weight
+    fresh_year: auto          # this year or later -> full weight; auto as
+                              # oa_funded_from (2025 until 30 Mar 2027)
     fresh: 1.0
     recent: 0.6               # the year before
     stale: 0.25               # older

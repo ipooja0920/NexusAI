@@ -41,7 +41,7 @@ Output: data/sources/xbrl/frames_<concept>_<period>.json  raw API response,
         data/sources/xbrl/company_tickers.json     SEC ticker -> CIK map
 
 Usage:
-    python fetch_sec_xbrl.py                    # CY2023-CY2025 + last 4 quarter-ends
+    python fetch_sec_xbrl.py                    # last 3 filed years + last 4 quarter-ends
     python fetch_sec_xbrl.py --years 2024 2025
     python fetch_sec_xbrl.py --quarters 2026Q1 2026Q2
     python fetch_sec_xbrl.py --refresh          # ignore cache, refetch
@@ -128,7 +128,10 @@ TAG_SLUG = {
     "CashCashEquivalentsAndShortTermInvestments": "cash_and_short_term_investments",
 }
 
-DEFAULT_YEARS = [2023, 2024, 2025]
+# Annual figures (R&D, revenue): the last N calendar years whose annual
+# reports are filed - year end + 90 days (nexus/years.py). They move forward
+# by themselves: 2023-2025 until 30 Mar 2027, 2024-2026 from 31 Mar 2027.
+DEFAULT_YEAR_COUNT = 3
 
 # A frame keeps filling up as late filers file: most companies file within
 # 45 days of a quarter-end and 90 days of a year-end, a few later. A copy
@@ -155,6 +158,13 @@ def default_quarters(today: Optional[date] = None, n: int = 4) -> list:
     return sorted(out)
 
 
+def default_years(today: Optional[date] = None, n: int = DEFAULT_YEAR_COUNT) -> list:
+    """The last n calendar years whose annual reports are filed, oldest
+    first. On 16 Dec 2026: 2023, 2024, 2025. From 31 Mar 2027: 2024-2026."""
+    last = latest_annual_year(today)
+    return list(range(last - n + 1, last + 1))
+
+
 def parse_quarter(text: str) -> tuple:
     """'2026Q2' -> (2026, 2)."""
     y, _, q = text.upper().partition("Q")
@@ -166,6 +176,7 @@ def parse_quarter(text: str) -> tuple:
 # returns 403 rather than anything explanatory. This is their documented
 # requirement, not an attempt to look like a browser.
 from nexus.contact import MISSING, contact_email, user_agent
+from nexus.years import latest_annual_year
 
 CONTACT = contact_email()             # CONTACT_EMAIL in .env
 HEADERS = {
@@ -365,8 +376,10 @@ def fetch_tag(tag: str, years: list, quarters: list, tickers: dict,
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Fetch SEC XBRL frames -> one CSV per concept per year.")
-    ap.add_argument("--years", type=int, nargs="+", default=DEFAULT_YEARS,
-                    help=f"Calendar years to fetch (default: {DEFAULT_YEARS})")
+    ap.add_argument("--years", type=int, nargs="+", default=None,
+                    help="Calendar years to fetch (default: the last 3 whose "
+                         "annual reports are filed, now "
+                         + " ".join(map(str, default_years())) + ")")
     ap.add_argument("--quarters", type=parse_quarter, nargs="+", default=None,
                     help="Quarter-ends for cash / short-term investments, "
                          "e.g. 2026Q1 2026Q2 (default: the last 4)")
@@ -382,6 +395,7 @@ def main() -> int:
 
     tags = args.tag or DEFAULT_TAGS
     quarters = sorted(args.quarters) if args.quarters else default_quarters()
+    years = sorted(args.years) if args.years else default_years()
 
     print("\n=== BridgeAI: SEC XBRL fetch ===")
     SOURCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -391,7 +405,7 @@ def main() -> int:
 
     summary = []
     for tag in tags:
-        summary.extend(fetch_tag(tag, args.years, quarters, tickers,
+        summary.extend(fetch_tag(tag, years, quarters, tickers,
                                  args.refresh))
 
     print("\n" + "=" * 70)

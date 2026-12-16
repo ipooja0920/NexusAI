@@ -8,7 +8,7 @@ every company:
   address  -> geocode (cached) -> miles from UConn Storrs -> distance_score
   revenue  -> revenue_score   (size fit: full marks $100m - $1bn)
   employees-> employee_score
-  sources  -> funding_score   (money available now: Form D since 2025,
+  sources  -> funding_score   (money available now: recent Form D money,
                                SEC cash and R&D, running SBIR awards,
                                university research it funded recently)
            -> academic_adjustment (track record with universities: added

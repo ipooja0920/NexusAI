@@ -1,11 +1,15 @@
 """Load config.yaml and resolve paths relative to the project root."""
 from __future__ import annotations
 
+import copy
 import os
+from datetime import date
 from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
+
+from nexus.years import date_setting, year_setting
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / "config.yaml"
@@ -14,8 +18,8 @@ CONFIG_PATH = PROJECT_ROOT / "config.yaml"
 DEFAULT_FUNDING = {
     "signals": {"formd_recent": {"lo": 0.5, "hi": 20}, "cash_total": {"lo": 5, "hi": 100},
                 "rd_expense": {"lo": 1, "hi": 50}, "sbir_active": {"lo": 0.1, "hi": 2}},
-    "oa_funded_from": 2025,
-    "recency": {"fresh_year": 2025, "fresh": 1.0, "recent": 0.6, "stale": 0.25},
+    "oa_funded_from": "auto",
+    "recency": {"fresh_year": "auto", "fresh": 1.0, "recent": 0.6, "stale": 0.25},
     "missing_score": 0.5, "formd_raised_bonus": 0.05, "formd_raised_revenue_max": 100,
     "rd_sanity": {"revenue_min": 1000, "min_share": 0.005},
 }
@@ -32,7 +36,7 @@ DEFAULT_ACADEMIC = {
 
 
 class Settings:
-    def __init__(self, config_path=None):
+    def __init__(self, config_path=None, today=None):
         # Resolved at call time (not import time) so the config location can
         # be redirected -- by tests, or via the BRIDGEAI_CONFIG env var (NEXUSAI_CONFIG, the old name, still works) when
         # running the same code against a different project folder.
@@ -47,6 +51,9 @@ class Settings:
                 "It must sit next to enrich_companies.py / match_faculty.py."
             )
         self.config_path = config_path
+        # one date for the whole run, so `auto` years cannot change halfway
+        # (tests pass a fixed date so their answers do not depend on it)
+        self.today = today or date.today()
         with open(config_path, "r", encoding="utf-8") as fh:
             self.raw = yaml.safe_load(fh)
 
@@ -142,7 +149,21 @@ class Settings:
         config.yaml without a `funding:` block still scores rather than
         raising KeyError halfway through a run."""
         f = self.raw.get("funding") or {}
-        return f if "signals" in f else DEFAULT_FUNDING
+        f = copy.deepcopy(f if "signals" in f else DEFAULT_FUNDING)
+        # `auto` years -> worked out from today (nexus/years.py)
+        f["oa_funded_from"] = year_setting(f.get("oa_funded_from"), self.today)
+        rec = f.setdefault("recency", dict(DEFAULT_FUNDING["recency"]))
+        rec["fresh_year"] = year_setting(rec.get("fresh_year"), self.today)
+        # for the funding reason ("raised $3.1m since 2025")
+        f["formd_recent_from"] = self.formd_recent_from
+        return f
+
+    @property
+    def formd_recent_from(self) -> str:
+        """Form D money counts as recent from this date ('YYYY-MM-DD');
+        `auto` -> 1 January of the latest year with annual figures filed."""
+        return date_setting((self.raw.get("combine") or {}).get("formd_recent_from"),
+                            self.today)
 
     @property
     def academic(self) -> dict:

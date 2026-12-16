@@ -16,6 +16,8 @@ from typing import List
 
 import openpyxl
 
+from nexus.years import year_setting
+
 LEADS = "Researcher's leads"
 PROVIDERS = {"Hospital / health system", "Clinic / care provider"}
 ORG_TYPES = {"Company", "Contract manufacturer"} | PROVIDERS
@@ -258,7 +260,7 @@ def check_enriched(enriched_path, combined_path, cfg) -> List[Check]:
     comp = cfg.raw.get("components") or {}
     decay, cap = float(comp.get("distance_decay", 400)), float(comp.get("employee_cap", 1000))
     rv = comp.get("revenue") or {}
-    F, A = cfg.raw.get("funding") or {}, cfg.raw.get("academic") or {}
+    F, A = cfg.funding, cfg.raw.get("academic") or {}      # funding: `auto` years resolved
 
     def rev(v):
         if v is None:
@@ -301,7 +303,7 @@ def check_enriched(enriched_path, combined_path, cfg) -> List[Check]:
     def age(y):
         if y is None:
             return rec.get("stale", 0.25)
-        fresh = rec.get("fresh_year", 2025)
+        fresh = year_setting(rec.get("fresh_year"))
         return rec.get("fresh", 1.0) if y >= fresh else rec.get("recent", 0.6) if y >= fresh - 1 \
             else rec.get("stale", 0.25)
 
@@ -325,7 +327,7 @@ def check_enriched(enriched_path, combined_path, cfg) -> List[Check]:
         if rd is not None and revenue and sane and revenue >= sane["revenue_min"] \
                 and rd < sane["min_share"] * revenue:
             rd = None
-        fresh = rec.get("fresh_year", 2025)
+        fresh = year_setting(rec.get("fresh_year"))
         sig = {"formd_recent": (_num(r.get("formd_recent_usdmm")), fresh),
                "sbir_active": (_num(r.get("sbir_active_usdmm")), fresh),
                "cash_total": (_num(r.get("xbrl_cash_total_usdmm")), year(r.get("xbrl_cash_as_of"))),
@@ -335,7 +337,7 @@ def check_enriched(enriched_path, combined_path, cfg) -> List[Check]:
             s = logscale(v, F["signals"][k]["lo"], F["signals"][k]["hi"])
             if s is not None:
                 got.append(neutral + (s - neutral) * age(y) if s > neutral else s)
-        if yes(r.get("oa_funded_university")) and (year(r.get("oa_last_funded_year")) or 0) >= F.get("oa_funded_from", 2025):
+        if yes(r.get("oa_funded_university")) and (year(r.get("oa_last_funded_year")) or 0) >= year_setting(F.get("oa_funded_from")):
             got.append(1.0)
         small = revenue is None or revenue < F.get("formd_raised_revenue_max", 100)
         fund = max(got) if got else min(1.0, neutral + (F.get("formd_raised_bonus", 0)

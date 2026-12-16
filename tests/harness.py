@@ -227,6 +227,11 @@ class TempProject:
         cfg["faculty_notes"] = {"lead_sources": []}
         cfg["paths"]["faculty_notes"] = str(self.dir / "data" / "input" / "faculty_notes.yaml")
         cfg["paths"]["publications"] = str(self.dir / "data" / "input" / "publications")
+        # fixed years instead of `auto`, so the made-up data scores the same
+        # whenever the tests run (`auto` itself: test_funding_score.py)
+        cfg.setdefault("combine", {})["formd_recent_from"] = "2025-01-01"
+        cfg.setdefault("funding", {})["oa_funded_from"] = 2025
+        cfg["funding"].setdefault("recency", {})["fresh_year"] = 2025
         for section, values in self.config_overrides.items():
             cfg.setdefault(section, {}).update(values)
         with open(self.dir / "config.yaml", "w", encoding="utf-8") as fh:

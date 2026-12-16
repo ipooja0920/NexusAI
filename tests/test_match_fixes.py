@@ -9,6 +9,7 @@
 """
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 import openpyxl
@@ -71,7 +72,7 @@ class TestOrganisation(unittest.TestCase):
 class TestRdSanity(unittest.TestCase):
 
     def setUp(self):
-        self.cfg = Settings().funding
+        self.cfg = Settings(today=date(2026, 12, 16)).funding   # fixed `auto` years
 
     def test_tiny_rd_for_a_giant_is_ignored(self):
         score, reason = company_funding_score(

@@ -26,6 +26,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from nexus.years import date_setting
+
 # Cache file -> the prefix its columns carry. Adding a source later means
 # adding a line here and the columns it contributes below.
 SOURCES = {
@@ -191,8 +193,8 @@ def company_funding_score(company: dict, cfg: dict) -> tuple:
     from nexus.scoring import money_score
     fresh = cfg["recency"]["fresh_year"]
     signals = {
-        # Form D money counted from 2025 on, SBIR awards still running:
-        # both are current by definition
+        # Form D money counted from formd_recent_from on, SBIR awards still
+        # running: both are current by definition
         "formd_recent": (_num_or_none(company.get("formd_recent_usdmm")), fresh),
         "sbir_active": (_num_or_none(company.get("sbir_active_usdmm")), fresh),
         "cash_total": (_num_or_none(company.get("xbrl_cash_total_usdmm")),
@@ -221,7 +223,8 @@ def company_funding_score(company: dict, cfg: dict) -> tuple:
     score, best = money_score(signals, cfg, oa_funded_recent=oa_recent,
                               formd_raised_small=raised_small)
 
-    labels = {"formd_recent": "raised ${:,.1f}m since 2025 (Form D)",
+    since = date_setting(cfg.get("formd_recent_from"))[:4]
+    labels = {"formd_recent": "raised ${:,.1f}m since " + since + " (Form D)",
               "sbir_active": "${:,.1f}m of SBIR/STTR awards running",
               "cash_total": "${:,.0f}m cash + short-term investments",
               "rd_expense": "${:,.0f}m R&D"}
